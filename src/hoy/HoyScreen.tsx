@@ -21,6 +21,8 @@ export interface HoyDeps {
   acceptMove(m: Mismatch): void | Promise<void>;
   enqueueWater(ml: number): void | Promise<void>;
   markContacted(personId: string): void | Promise<void>;
+  /** Silencia agua y comida 4 h (en iPhone los avisos no muestran el botón). */
+  snooze?(): Promise<void>;
 }
 
 const DAY_TYPE: Record<DayType, string> = {
@@ -33,6 +35,9 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
   const [water, setWater] = useState(data.waterMl);
   const [dismissed, setDismissed] = useState<number[]>([]);
   const [contacted, setContacted] = useState<string[]>([]);
+  const [snoozedUntil, setSnoozedUntil] = useState('');
+  const [snoozeErr, setSnoozeErr] = useState('');
+  const inSurgery = data.dayType === 'cirugia_d1' || data.dayType === 'cirugia_seguimiento';
   const date = format(parseISO(data.day), "EEEE d MMM", { locale: es });
   const pct = Math.min(100, Math.round((water / Math.max(data.targetMl, 1)) * 100));
   const pending = data.mismatches.map((m, i) => ({ m, i })).filter(x => !dismissed.includes(x.i));
@@ -48,6 +53,22 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
       <div className="chips-row">
         {data.acts.map(a => <span key={a.id} className={`chip ${a.kind === 'cirugia' ? 'k' : a.kind === 'trabajo' || a.kind === 'clase' ? 'g' : ''}`}>{chipLabel(a)}</span>)}
       </div>
+
+      {inSurgery && deps.snooze && (
+        <div className="card">
+          <div className="t">Avisos de cirugía</div>
+          {snoozedUntil
+            ? <p className="mm-text" role="status">Agua y comida en silencio hasta las {snoozedUntil}.</p>
+            : <button type="button" className="btn ghost" onClick={async () => {
+                setSnoozeErr('');
+                try {
+                  await deps.snooze!();
+                  setSnoozedUntil(new Date(Date.now() + 4 * 3600000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }));
+                } catch (e) { setSnoozeErr(`No se pudo silenciar: ${(e as Error).message}`); }
+              }}>Silenciar 4 h</button>}
+          {snoozeErr && <p className="muted">{snoozeErr}</p>}
+        </div>
+      )}
 
       {pending.map(({ m, i }) => (
         <div key={i} className="card mismatch">

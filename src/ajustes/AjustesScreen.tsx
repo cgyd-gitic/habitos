@@ -32,6 +32,8 @@ export interface AjustesDeps {
   saveTemplate(t: Template): Promise<void>;
   pushState(): PushState;
   subscribe(): Promise<PushState>;
+  /** Vuelve a programar los avisos ya generados para que el cambio se note al momento. */
+  regenerate?(): Promise<void>;
 }
 
 export const NOTIF_LABELS: { kind: NotifKind; label: string }[] = [
@@ -154,7 +156,7 @@ export function AjustesScreen({ deps }: { deps: AjustesDeps }) {
   const update = async (patch: Partial<Settings>) => {
     const next = { ...s, ...patch };
     setS(next);
-    try { await deps.saveSettings(next); setErr(''); } catch (e) { setErr(`No se guardó: ${(e as Error).message}`); }
+    try { await deps.saveSettings(next); setErr(''); await deps.regenerate?.(); } catch (e) { setErr(`No se guardó: ${(e as Error).message}`); }
   };
   const disabled = s.rules.disabled ?? [];
   const toggle = (kind: NotifKind, on: boolean) =>

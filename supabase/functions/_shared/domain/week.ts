@@ -103,3 +103,18 @@ export function composeWeekActs(
   const bd = expandBlocks(blocks).filter(b => b.day >= weekStart && b.day <= weekEnd);
   return applyBlocks(base, bd);
 }
+
+/** Bloques que pertenecen a la semana: los que EMPIEZAN en ella (con todos sus días, aunque sigan en la siguiente). */
+export function ownBlocksOf(blocks: Activity[], weekStart: string): Activity[] {
+  const weekEnd = shiftDay(weekStart, 6);
+  const congressStarts = new Map<string, string>();
+  blocks.filter(b => b.kind === 'congreso').forEach(b => {
+    const s = String(b.details.startDay ?? b.day);
+    const k = b.blockId ?? b.id;
+    if (!congressStarts.has(k) || s < congressStarts.get(k)!) congressStarts.set(k, s);
+  });
+  return blocks.filter(b => {
+    const start = b.kind === 'congreso' ? congressStarts.get(b.blockId ?? b.id) ?? b.day : b.day;
+    return start >= weekStart && start <= weekEnd;
+  });
+}

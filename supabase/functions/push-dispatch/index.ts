@@ -21,7 +21,9 @@ Deno.serve(async (req) => {
   let sent = 0;
   for (const [userId, list] of byUser) {
     const { data: sn } = await db.from('snooze').select('until').eq('user_id', userId).maybeSingle();
-    const { send, cancel, release } = selectDue(list, now, sn?.until ?? null);
+    const { data: st } = await db.from('settings').select('rules').eq('user_id', userId).maybeSingle();
+    const disabled = ((st?.rules ?? {}) as { disabled?: string[] }).disabled ?? [];
+    const { send, cancel, release } = selectDue(list, now, sn?.until ?? null, disabled);
     if (cancel.length) await db.from('scheduled_notification').update({ status: 'cancelled' }).in('id', cancel.map(r => r.id));
     if (release.length) await db.from('scheduled_notification').update({ status: 'pending' }).in('id', release.map(r => r.id));
     if (!send.length) continue;

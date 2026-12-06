@@ -42,3 +42,13 @@ test('loadWeek separa cabeceras de bloque que vienen de semanas anteriores', asy
   expect(w.activities.map(a => a.id)).toEqual(['a1']);
   expect(w.blocks.map(a => a.id)).toEqual(['b1']);
 });
+
+test('loadWeek conserva los días de un congreso propio que caen en la semana siguiente', async () => {
+  const row = (id: string, day: string) => ({ id, week_plan_id: 'plan-1', day, kind: 'congreso', block_id: 'congreso-2026-12-10', details: { startDay: '2026-12-10', endDay: '2026-12-15' } });
+  const db = fakeDb({
+    week_plan: [{ id: 'plan-1', week_start: '2026-12-07', version: 1 }],
+    activity: [row('a', '2026-12-10'), row('b', '2026-12-14'), row('c', '2026-12-15')],
+  });
+  const w = await loadWeek('2026-12-07', db);
+  expect(w.blocks.map(b => b.day).sort()).toEqual(['2026-12-10', '2026-12-14', '2026-12-15']);
+});

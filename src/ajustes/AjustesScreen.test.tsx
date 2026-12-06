@@ -104,3 +104,10 @@ test('el primer uso guarda el perfil y termina en la app', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Empezar' }));
   expect(await screen.findByText('App')).toBeVisible();
 });
+
+test('cambiar un ajuste vuelve a generar los avisos de la semana', async () => {
+  const regenerate = vi.fn(async () => {});
+  renderAjustes({ regenerate });
+  await userEvent.click(await screen.findByRole('switch', { name: 'Pausas activas' }));
+  await vi.waitFor(() => expect(regenerate).toHaveBeenCalledTimes(1));
+});

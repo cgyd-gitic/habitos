@@ -4,7 +4,7 @@ import { addDays, format, parseISO, startOfWeek } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { Activity, ActivityKind, ContextKind } from '@domain/activities.ts';
 import { ACTIVITY_DEFAULTS, newId } from '@domain/activities.ts';
-import { applyBlocks, expandBlocks, expandCongress, buildWeek, shiftDay, SURGERY } from '@domain/week.ts';
+import { applyBlocks, expandBlocks, expandCongress, buildWeek, ownBlocksOf, shiftDay, SURGERY } from '@domain/week.ts';
 import type { LoadedWeek, WeekPlanRow } from '../data/weekRepo';
 import { DayRow } from './DayRow';
 import { Tray, TRAY } from './Tray';
@@ -103,17 +103,7 @@ export function SemanaScreen({ weekStart = defaultWeekStart(), deps }: { weekSta
     else setSheet({ type: 'activity', id: a.id });
   };
 
-  const ownBlocks = () => {
-    const congressStarts = new Map<string, string>();
-    blocks.filter(b => b.kind === 'congreso').forEach(b => {
-      const s = String(b.details.startDay ?? b.day);
-      if (!congressStarts.has(b.blockId!) || s < congressStarts.get(b.blockId!)!) congressStarts.set(b.blockId!, s);
-    });
-    return blocks.filter(b => {
-      const start = b.kind === 'cirugia' ? b.day : congressStarts.get(b.blockId!) ?? b.day;
-      return start >= weekStart && start <= weekEnd;
-    });
-  };
+  const ownBlocks = () => ownBlocksOf(blocks, weekStart);
 
   const generate = async () => {
     setBusy(true); setStatus('');

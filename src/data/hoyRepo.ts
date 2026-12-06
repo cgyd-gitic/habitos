@@ -1,6 +1,6 @@
 import { format, startOfWeek, parseISO } from 'date-fns';
 import type { Activity } from '@domain/activities.ts';
-import { buildWeek, classifyDay, composeWeekActs, shiftDay } from '@domain/week.ts';
+import { buildWeek, classifyDay, composeWeekActs, ownBlocksOf, shiftDay } from '@domain/week.ts';
 import { trainingMinutes, waterTargetMl } from '@domain/notifications.ts';
 import { detectMismatches, personsDue, weeklyBalance } from '@domain/today.ts';
 import type { HealthDailyRow, HealthWorkoutRow } from '@domain/health.ts';
@@ -64,7 +64,7 @@ export async function loadHoyRaw(day: string, db: DbPort = supabaseDb): Promise<
 export async function acceptMove(raw: HoyRaw, m: import('@domain/today.ts').Mismatch, db: DbPort = supabaseDb) {
   const ws = weekStartOf(raw.day);
   const own = raw.week.plan ? raw.week.activities : buildWeek(ws, raw.template, [], {});
-  const ownBlocks = raw.week.blocks.filter(b => b.day >= ws && b.day <= shiftDay(ws, 6));
+  const ownBlocks = ownBlocksOf(raw.week.blocks, ws);
   const t = new Date(m.workout.start_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
   const e = new Date(m.workout.end_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
   const next = m.kind === 'moved'

@@ -25,3 +25,9 @@ test('410 elimina la suscripción', () => expect(handleSendResult(410)).toBe('dr
 test('404 elimina la suscripción', () => expect(handleSendResult(404)).toBe('drop_subscription'));
 test('201 es enviado', () => expect(handleSendResult(201)).toBe('sent'));
 test('500 marca failed sin borrar', () => expect(handleSendResult(500)).toBe('failed'));
+
+test('los tipos desactivados en Ajustes se cancelan aunque ya estuvieran programados', () => {
+  const r = selectDue([row('09:55', 'pausa'), row('09:56', 'agua')], at('10:00'), null, ['pausa']);
+  expect(r.send.map(x => x.kind)).toEqual(['agua']);
+  expect(r.cancel.map(x => x.kind)).toEqual(['pausa']);
+});

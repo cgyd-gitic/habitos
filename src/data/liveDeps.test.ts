@@ -57,3 +57,12 @@ test('ajustes: añadir persona devuelve la fila creada', async () => {
   const db = fakeDb();
   expect(await ajustesRepo(db).addPerson({ name: 'Mamá', every_days: 5 })).toEqual({ id: 'new', name: 'Mamá', every_days: 5 });
 });
+
+test('aceptar un movimiento en Hoy vuelve a generar los avisos de esa semana', async () => {
+  const { liveDeps } = await import('./liveDeps');
+  const gen = vi.fn(async () => ({ count: 0 }));
+  const deps = liveDeps(fakeDb(), gen);
+  const raw = { day: '2026-12-09', week: { plan: null, activities: [], blocks: [], contexts: {} }, template: {}, healthDays: [], workouts: [], waterLogs: [], persons: [], contacts: [], meTime: [], fallbackWeightKg: 75 };
+  await deps.hoy.acceptMove(raw, { kind: 'unplanned', workout: { start_at: '2026-12-09T17:00:00Z', end_at: '2026-12-09T18:00:00Z', type: 'HIIT' } } as never);
+  expect(gen).toHaveBeenCalledWith('2026-12-07');
+});

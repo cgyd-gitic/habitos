@@ -96,3 +96,23 @@ test('tiempo para ti a su hora', () => {
 
 test('disabled elimina el tipo', () =>
   expect(planDay('2026-12-07', TRABAJO_DAY, undefined, 80, { ...S, disabled: ['agua'] }, NO_EXTRAS).some(x => x.kind === 'agua')).toBe(false));
+
+test('cirugía en sábado: durante la cirugía solo agua y comida (sin «Planifica tu semana» a las 09:30)', () => {
+  const sat = [act('2026-12-12', 'cirugia', '08:00', '24:00', { phase: 'dia1' })];
+  const n = planDay('2026-12-12', sat, undefined, 80, S, { ...NO_EXTRAS, meTime: [{ start: '19:00', label: 'Leer' }] });
+  expect([...new Set(n.map(x => x.kind))].sort()).toEqual(['agua', 'comida']);
+});
+
+test('seguimiento de cirugía en domingo: sin batch a las 10:00 pero desconecta a las 22:00 sigue', () => {
+  const sun = [act('2026-12-13', 'cirugia', '08:30', '20:30', { phase: 'seguimiento' })];
+  const kinds = planDay('2026-12-13', sun, undefined, 80, S, NO_EXTRAS).map(x => x.kind);
+  expect(kinds).not.toContain('batch');
+  expect(kinds).toContain('desconecta');
+});
+
+test('tiempo para ti protegido: ningún otro aviso ±30 min alrededor de su inicio', () => {
+  const n = planDay('2026-12-07', TRABAJO_DAY, undefined, 80, S, { ...NO_EXTRAS, meTime: [{ start: '19:00', label: 'Leer' }] });
+  const near = n.filter(x => x.kind !== 'tiempo_para_ti').map(x => toMadridHHmm(x.fireAt)).filter(t => t >= '18:30' && t <= '19:30');
+  expect(near).toEqual([]);
+  expect(n.some(x => x.kind === 'tiempo_para_ti')).toBe(true);
+});

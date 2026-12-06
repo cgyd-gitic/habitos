@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
     q(db.from('day_context').select('*').eq('user_id', userId).gte('day', weekStart).lte('day', shiftDay(nextStart, 6))),
     q(db.from('week_template').select('*').eq('user_id', userId)),
     q(db.from('settings').select('*').eq('user_id', userId)),
-    q(db.from('health_daily').select('day, weight_kg').eq('user_id', userId).not('weight_kg', 'is', null).order('day', { ascending: false }).limit(1)),
+    q(db.from('health_daily').select('day, weight_kg').eq('user_id', userId).gt('weight_kg', 0).order('day', { ascending: false }).limit(1)),
     q(db.from('person').select('*').eq('user_id', userId)),
     q(db.from('contact_log').select('*').eq('user_id', userId)),
     q(db.from('me_time').select('*').eq('user_id', userId).gte('day', weekStart).lte('day', shiftDay(nextStart, 6))),

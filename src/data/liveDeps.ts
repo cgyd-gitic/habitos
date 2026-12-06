@@ -3,11 +3,13 @@ import type { Activity } from '@domain/activities.ts';
 import { supabaseDb, type DbPort, type Row } from './db';
 import { enqueue, flush, type QueuedOp } from './offlineQueue';
 import { loadWeek, saveWeek, loadTemplate, saveTemplate, generateWeek } from './weekRepo';
-import { loadHoyRaw, acceptMove, addWater } from './hoyRepo';
+import { loadHoyRaw, acceptMove, addWater, weekStartOf } from './hoyRepo';
+import { format } from 'date-fns';
 import type { SemanaDeps, MeTime } from '../semana/SemanaScreen';
 import type { HoySource } from '../hoy/HoyContainer';
 import type { AjustesDeps, Person, Settings } from '../ajustes/AjustesScreen';
 import { pushState, subscribe } from '../push/subscribe';
+import { getSupabase } from './supabase';
 
 /** Envía una operación de la cola sin conexión. */
 export async function sendOp(op: QueuedOp, db: DbPort = supabaseDb): Promise<void> {
@@ -43,7 +45,7 @@ export const ajustesRepo = (db: DbPort = supabaseDb): Omit<AjustesDeps, 'pushSta
   saveTemplate: (t: Record<number, Activity[]>) => saveTemplate(t, db),
 });
 
-export function liveDeps(db: DbPort = supabaseDb): { semana: SemanaDeps; hoy: HoySource; ajustes: AjustesDeps; send: (op: QueuedOp) => Promise<void> } {
+export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Promise<{ count: number }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; ajustes: AjustesDeps; send: (op: QueuedOp) => Promise<void> } {
   const send = (op: QueuedOp) => sendOp(op, db);
   return {
     send,
@@ -51,19 +53,26 @@ export function liveDeps(db: DbPort = supabaseDb): { semana: SemanaDeps; hoy: Ho
       loadWeek: ws => loadWeek(ws, db),
       loadTemplate: () => loadTemplate(db),
       saveWeek: (ws, acts, ctx) => saveWeek(ws, acts, ctx, db),
-      generateWeek,
+      generateWeek: gen,
       ...meTimeRepo(db),
     },
     hoy: {
       loadRaw: day => loadHoyRaw(day, db),
-      acceptMove: (raw, m) => acceptMove(raw, m, db),
+      async acceptMove(raw, m) { await acceptMove(raw, m, db); await gen(weekStartOf(raw.day)); },
       addWater: (day, ml) => addWater(day, ml, send),
       async markContacted(personId) {
         const clientId = crypto.randomUUID();
         await enqueue({ table: 'contact_log', clientId, row: { person_id: personId, at: new Date().toISOString() } });
         if (navigator.onLine) await flush(send);
       },
+      async snooze() {
+        const { error } = await getSupabase().functions.invoke('snooze', { body: {} });
+        if (error) throw new Error(error.message);
+      },
     },
-    ajustes: { ...ajustesRepo(db), pushState, subscribe },
+    ajustes: {
+      ...ajustesRepo(db), pushState, subscribe,
+      async regenerate() { await gen(weekStartOf(format(new Date(), 'yyyy-MM-dd'))); },
+    },
   };
 }

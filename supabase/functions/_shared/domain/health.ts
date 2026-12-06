@@ -1,19 +1,25 @@
 import { z } from 'zod';
 
 /** Los Atajos en español pueden mandar números como texto con coma decimal. */
-const num = z.preprocess(v => (typeof v === 'string' ? Number(v.replace(',', '.')) : v), z.number().finite().nonnegative());
+/** Un campo vacío ("", espacios o null) significa «sin dato», nunca 0. */
+const blankToUndefined = (v: unknown) =>
+  v === null || (typeof v === 'string' && v.trim() === '') ? undefined
+    : typeof v === 'string' ? Number(v.trim().replace(',', '.')) : v;
+const num = z.preprocess(blankToUndefined, z.number().finite().nonnegative().optional());
+/** Peso, grasa, FC en reposo y VFC nunca valen 0: un 0 es un dato roto. */
+const pos = z.preprocess(blankToUndefined, z.number().finite().positive().optional());
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const isoDateTime = z.string().refine(s => !Number.isNaN(Date.parse(s)), 'fecha inválida');
 
 export const HealthPayloadSchema = z.object({
   days: z.array(z.object({
     day: isoDay,
-    steps: num.optional(), sleepMin: num.optional(), rhr: num.optional(),
-    hrvMs: num.optional(), weightKg: num.optional(), fatPct: num.optional(),
+    steps: num, sleepMin: num, rhr: pos,
+    hrvMs: pos, weightKg: pos, fatPct: pos,
   })).max(120),
   workouts: z.array(z.object({
     start: isoDateTime, end: isoDateTime, type: z.string().min(1).max(60),
-    avgHr: num.optional(), source: z.string().max(60).optional(),
+    avgHr: pos, source: z.string().max(60).optional(),
   })).max(2000),
 });
 

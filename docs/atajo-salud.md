@@ -32,7 +32,7 @@ En la app **Atajos**, pulsa **+** y nombra el atajo «Hábitos · Salud». Añad
 
 4. **Buscar entrenamientos**, con fecha posterior a `desde`. Guárdalo en `entrenos`.
 5. Construye el texto JSON con **Repetir con cada** y **Texto**:
-   - Para cada día: `{"day":"<Fecha con formato aaaa-MM-dd>","steps":<pasos>,"sleepMin":<sueño>,"rhr":<fcr>,"hrvMs":<vfc>,"weightKg":<peso>,"fatPct":<grasa>}`. Si un dato no existe ese día, omite su campo: la app nunca interpreta un dato ausente como «0».
+   - Para cada día: `{"day":"<Fecha con formato aaaa-MM-dd>","steps":"<pasos>","sleepMin":"<sueño>","rhr":"<fcr>","hrvMs":"<vfc>","weightKg":"<peso>","fatPct":"<grasa>"}`. Pon cada valor **entre comillas**: si un dato no existe ese día queda `""` y la app lo trata como «sin dato», nunca como 0. Se admite la coma decimal (`"78,4"`).
    - Para cada entreno: `{"start":"<Fecha de inicio ISO 8601>","end":"<Fecha de fin ISO 8601>","type":"<Tipo>","avgHr":<FC media>,"source":"<Origen>"}`.
    - Junta todo con **Combinar texto** en: `{"days":[ … ],"workouts":[ … ]}`.
 6. **Obtener contenido de URL**:

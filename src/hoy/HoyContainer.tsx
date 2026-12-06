@@ -9,6 +9,7 @@ export interface HoySource {
   acceptMove(raw: HoyRaw, m: Mismatch): Promise<void>;
   addWater(day: string, ml: number): Promise<void>;
   markContacted(personId: string): Promise<void>;
+  snooze?(): Promise<void>;
 }
 
 export function HoyContainer({ source, day = format(new Date(), 'yyyy-MM-dd') }: { source: HoySource; day?: string }) {
@@ -29,6 +30,7 @@ export function HoyContainer({ source, day = format(new Date(), 'yyyy-MM-dd') }:
       acceptMove: async m => { await source.acceptMove(raw, m); await reload(); },
       enqueueWater: ml => source.addWater(day, ml),
       markContacted: id => source.markContacted(id),
+      snooze: source.snooze ? () => source.snooze!() : undefined,
     }} />
   );
 }

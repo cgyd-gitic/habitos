@@ -7,9 +7,9 @@ export const MAX_DELAY_MIN = 30;
 const SNOOZABLE = new Set(['agua', 'comida']);
 
 /**
- * Reparte las filas reclamadas: enviar ahora, cancelar (llegan tarde o silenciadas) o devolver a pendiente (aún no tocan).
+ * Reparte las filas reclamadas: enviar ahora, cancelar (llegan tarde, silenciadas o desactivadas en Ajustes) o devolver a pendiente (aún no tocan).
  */
-export function selectDue(rows: NotifRow[], now: string, snoozeUntil: string | null): { send: NotifRow[]; cancel: NotifRow[]; release: NotifRow[] } {
+export function selectDue(rows: NotifRow[], now: string, snoozeUntil: string | null, disabled: readonly string[] = []): { send: NotifRow[]; cancel: NotifRow[]; release: NotifRow[] } {
   const nowMs = Date.parse(now);
   const minMs = nowMs - MAX_DELAY_MIN * 60000;
   const snoozed = snoozeUntil !== null && Date.parse(snoozeUntil) > nowMs;
@@ -18,6 +18,7 @@ export function selectDue(rows: NotifRow[], now: string, snoozeUntil: string | n
     const t = Date.parse(r.fire_at);
     if (t > nowMs) release.push(r);
     else if (t <= minMs) cancel.push(r);
+    else if (disabled.includes(r.kind)) cancel.push(r);
     else if (snoozed && SNOOZABLE.has(r.kind)) cancel.push(r);
     else send.push(r);
   }

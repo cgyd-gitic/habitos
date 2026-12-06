@@ -14,6 +14,7 @@ export interface PlanExtras { personsDue: { id: string; name: string }[]; meTime
 export const WATER_TIMES = ['07:30', '09:30', '11:00', '12:30', '14:30', '16:30', '19:00'];
 const PAUSE_EVERY = 55;
 const SURGERY_WATER_EVERY = 150;
+const ME_TIME_GUARD = 30;
 
 const toMin = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const toHHmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -81,8 +82,17 @@ export function planDay(
   if (extras.trainedYesterday && !inSurgery) push('subir_wod', '09:15', 'Sube el WOD de ayer', 'Pega el texto o la captura de Cross Hero.');
 
   const wake = toMin(s.wake), off = toMin(s.disconnect);
+  // Durante la cirugía (día 1, fin y seguimiento) solo agua y comida.
+  const surgeryWindow = surgery ? [toMin(surgery.start!), toMin(surgery.end!)] as const : null;
+  const duringSurgery = (n: { kind: NotifKind; local: number }) =>
+    surgeryWindow !== null && n.kind !== 'agua' && n.kind !== 'comida' && n.local >= surgeryWindow[0] && n.local <= surgeryWindow[1];
+  // «Tiempo para ti» está protegido: nada más ±30 min alrededor de su inicio.
+  const meStarts = extras.meTime.map(m => toMin(m.start));
+  const nearMeTime = (n: { kind: NotifKind; local: number; exempt?: boolean }) =>
+    !n.exempt && n.kind !== 'tiempo_para_ti' && meStarts.some(m => Math.abs(n.local - m) <= ME_TIME_GUARD);
   return out
     .filter(n => !s.disabled.includes(n.kind))
+    .filter(n => !duringSurgery(n) && !nearMeTime(n))
     .filter(n => n.exempt || (n.local >= wake && n.local <= off))
     .sort((a, b) => a.fireAt.localeCompare(b.fireAt))
     .map(({ local: _l, exempt: _e, ...n }) => n);

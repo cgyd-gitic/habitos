@@ -40,3 +40,13 @@ test('safeEqual compara tokens', () => {
   expect(safeEqual('abc123', 'abc124')).toBe(false);
   expect(safeEqual('abc', 'abcd')).toBe(false);
 });
+
+test('campos vacíos o null del Atajo se ignoran (no se guardan como 0)', () => {
+  const p = HealthPayloadSchema.parse({ days: [{ day: '2026-12-07', weightKg: '', sleepMin: ' ', steps: null, hrvMs: '58' }], workouts: [] });
+  const rows = normalizeHealth(p).daily;
+  expect(rows).toEqual([{ day: '2026-12-07', hrv_ms: 58 }]);
+});
+
+test('un peso de 0 se rechaza', () => {
+  expect(HealthPayloadSchema.safeParse({ days: [{ day: '2026-12-07', weightKg: 0 }], workouts: [] }).success).toBe(false);
+});

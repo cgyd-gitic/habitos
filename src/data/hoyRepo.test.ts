@@ -22,3 +22,22 @@ test('objetivo de agua con el último peso de Salud y el entreno del día', () =
 test('suma el agua de hoy', () => {
   expect(composeHoyData({ ...base, waterLogs: [{ day: '2026-12-08', ml: 250 }, { day: '2026-12-08', ml: 500 }, { day: '2026-12-07', ml: 999 }] }).waterMl).toBe(750);
 });
+
+test('aceptar un movimiento conserva los días del congreso en la semana siguiente y no copia bloques ajenos', async () => {
+  const { acceptMove } = await import('./hoyRepo');
+  const { expandCongress } = await import('@domain/week.ts');
+  const inserted: { table: string; rows: Record<string, unknown>[] }[] = [];
+  const db = {
+    async select() { return []; },
+    async upsert(_t: string, row: Record<string, unknown>) { return { id: 'plan-1', ...row }; },
+    async insert(table: string, rows: Record<string, unknown>[]) { inserted.push({ table, rows }); },
+    async remove() {},
+  };
+  const own = expandCongress('2026-12-10', '2026-12-15', 'nada', false);      // empieza esta semana, acaba la siguiente
+  const prev = expandCongress('2026-12-03', '2026-12-08', 'nada', false);     // empezó la semana anterior
+  const raw = { ...base, day: '2026-12-08', week: { plan: { id: 'plan-1', week_start: '2026-12-07', version: 1 }, activities: [], blocks: [...own, ...prev], contexts: {} } };
+  const m = { kind: 'unplanned' as const, workout: { start_at: '2026-12-08T17:00:00Z', end_at: '2026-12-08T18:00:00Z', type: 'HIIT' } };
+  await acceptMove(raw as never, m as never, db);
+  const days = inserted.find(c => c.table === 'activity')!.rows.filter(r => r.kind === 'congreso').map(r => String(r.day)).sort();
+  expect(days).toEqual(own.map(a => a.day));
+});

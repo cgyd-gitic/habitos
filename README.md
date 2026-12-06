@@ -52,13 +52,14 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 2. **Settings → Pages → Source: GitHub Actions.**
 3. Cada `push` a `main` ejecuta los tests y publica en `https://<usuario>.github.io/habitos/`.
 4. En Supabase → **Auth → URL Configuration** pon esa URL como *Site URL* y como *Redirect URL*.
+5. En Supabase → **Auth → Email Templates → Magic Link**, añade el código al correo, por ejemplo `<p>Tu código: <b>{{ .Token }}</b></p>`. En el iPhone la app instalada no comparte sesión con Safari, así que se entra con ese código.
 
 ### 3. iPhone
 
-1. Abre la URL en Safari y entra con el enlace mágico (ábrelo en el mismo iPhone).
-2. Completa el primer uso (perfil, semana tipo, avisos, Salud).
-3. **Compartir → Añadir a pantalla de inicio**, y abre la app desde el icono.
-4. **Ajustes → Activar avisos** y permite las notificaciones.
+1. Abre la URL en Safari, **Compartir → Añadir a pantalla de inicio**, y abre la app desde el icono.
+2. Escribe tu email, pulsa **Enviar enlace** y escribe en la app el **código de 6 dígitos** del correo (no abras el enlace en el iPhone: se abriría en Safari).
+3. Completa el primer uso (perfil, semana tipo, avisos, Salud) y permite las notificaciones.
+4. Si algún día dejan de llegar avisos, abre la app: vuelve a registrar el dispositivo sola.
 5. Crea el Atajo de Salud siguiendo [docs/atajo-salud.md](docs/atajo-salud.md) con tu `HEALTH_INGEST_TOKEN`; ejecútalo y comprueba que Hoy muestra el sueño.
 6. El sábado, en **Semana**, coloca las actividades y pulsa **Generar semana →**.
 
@@ -67,7 +68,9 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 - **Sábado:** planificar la semana (aviso a las 09:30). Cirugías, congresos y festivos se arrastran al día; ⓘ abre los detalles.
 - **Domingo:** batch cooking (aviso a las 10:00).
 - **Día siguiente a un WOD:** subir los entrenos de Cross Hero (aviso a las 09:15).
-- En cirugía, los avisos de agua/comida son silenciosos y tienen **Silenciar 4 h**.
+- En cirugía solo hay avisos de agua y comida, silenciosos. Para silenciarlos 4 h usa el botón **Silenciar 4 h** de Hoy (en iPhone los avisos no muestran botones).
+- «Tiempo para ti» está protegido: ningún otro aviso 30 min antes o después.
+- Los cambios en Ajustes vuelven a programar los avisos de la semana al momento.
 
 ## Estructura
 

@@ -54,3 +54,16 @@ test('balance semanal sin juicio', () => {
   renderHoy();
   expect(screen.getByText('Trabajo 30 h · Resto 6 h')).toBeVisible();
 });
+
+test('en cirugía Hoy ofrece «Silenciar 4 h» (en iPhone los avisos no muestran botones)', async () => {
+  const snooze = vi.fn(async () => {});
+  renderHoy({ dayType: 'cirugia_d1', ctx: undefined, snooze });
+  await userEvent.click(screen.getByRole('button', { name: 'Silenciar 4 h' }));
+  expect(snooze).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText(/Agua y comida en silencio hasta las/)).toBeVisible();
+});
+
+test('fuera de cirugía no aparece «Silenciar 4 h»', () => {
+  renderHoy({ dayType: 'trabajo', snooze: vi.fn() });
+  expect(screen.queryByRole('button', { name: 'Silenciar 4 h' })).toBeNull();
+});
