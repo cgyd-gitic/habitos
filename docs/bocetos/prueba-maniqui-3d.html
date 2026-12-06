@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba · maniquí 3D</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap');
+  :root { --acc: #0f766e; --acc-soft: #d5f0ec; --acc-ink: #0b524c; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: 'Space Grotesk', system-ui, sans-serif; background: #f6f7f4; color: #111; display: grid; grid-template-columns: 1fr 320px; }
+  #stage { position: relative; min-height: 100vh; background: radial-gradient(ellipse at 50% 35%, #ffffff 0%, #e9ece5 70%); }
+  #stage canvas { display: block; }
+  .top { position: absolute; left: 20px; top: 18px; }
+  .top h1 { font-size: 22px; letter-spacing: -.02em; }
+  .top p { font-size: 13px; color: #45493f; margin-top: 4px; }
+  .seg { position: absolute; left: 50%; transform: translateX(-50%); bottom: 22px; display: flex; background: #e1e4dc; border-radius: 12px; padding: 4px; font-size: 14px; }
+  .seg button { font: inherit; border: 0; background: transparent; padding: 8px 14px; border-radius: 9px; color: #2b2e27; cursor: pointer; }
+  .seg button.on { background: #fff; font-weight: 700; color: #111; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  #msg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: #45493f; pointer-events: none; }
+  aside { background: #fff; border-left: 1px solid #e6e8e1; padding: 22px 20px; overflow: auto; }
+  aside h2 { font-size: 16px; margin-bottom: 4px; }
+  aside .sub { font-size: 13px; color: #585c51; margin-bottom: 18px; line-height: 1.45; }
+  .ctl { margin-bottom: 16px; }
+  .ctl label { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
+  .ctl label b { color: var(--acc-ink); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--acc); }
+  .delta { background: var(--acc-soft); color: var(--acc-ink); border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.5; margin-top: 8px; }
+  .hint { font-size: 12px; color: #585c51; margin-top: 18px; line-height: 1.5; }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; } #stage { min-height: 70vh; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="stage">
+  <div class="top"><h1>Cuerpo · prueba 3D</h1><p>Arrastra para girar · rueda para acercar</p></div>
+  <div id="msg">Cargando maniquí…</div>
+  <div class="seg">
+    <button data-v="hoy" class="on">Hoy</button>
+    <button data-v="antes">8 sep</button>
+    <button data-v="comparar">Comparar</button>
+  </div>
+</div>
+<aside>
+  <h2>Tus medidas de hoy</h2>
+  <div class="sub">Cambio respecto al 8 sep, en cm. En la app saldría de lo que mides con la cinta; aquí puedes moverlo para ver cómo responde el modelo.</div>
+  <div id="ctls"></div>
+  <div class="delta" id="delta"></div>
+  <div class="hint">Prueba desechable. Base: malla humana de MakeHuman (licencia CC0). En la versión real se usarían los morphs masculinos de MakeHuman y tu altura y peso.</div>
+</aside>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const REGIONS = [
+  { k: 'shoulders', name: 'Hombros',  def: 2.0, min: -2, max: 6 },
+  { k: 'arm',       name: 'Brazo',    def: 1.2, min: -2, max: 5 },
+  { k: 'chest',     name: 'Pecho',    def: 1.5, min: -2, max: 6 },
+  { k: 'waist',     name: 'Cintura',  def: 0.3, min: -4, max: 6 },
+  { k: 'glute',     name: 'Glúteo',   def: 1.6, min: -2, max: 6 },
+  { k: 'thigh',     name: 'Muslo',    def: 1.4, min: -2, max: 5 },
+  { k: 'calf',      name: 'Gemelo',   def: 0.6, min: -2, max: 4 },
+];
+// forma base masculina y atlética sobre la malla neutra de MakeHuman (perímetros en cm)
+const MALE = { shoulders: 9, arm: 7, chest: 5, breast: -16, hip: -5, waist: 0, glute: 2, thigh: 3, calf: 2, neck: 9 };
+const today = Object.fromEntries(REGIONS.map(r => [r.k, r.def]));
+const zero  = Object.fromEntries(REGIONS.map(r => [r.k, 0]));
+
+// ---------- escena ----------
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+camera.position.set(1.1, 1.1, 4.6);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.92, 0);
+controls.enableDamping = true; controls.minDistance = 1.4; controls.maxDistance = 6;
+controls.enablePan = false;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8bdb0, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 2.2);
+key.position.set(2.2, 3.5, 2.5); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = -1.2; key.shadow.camera.right = 1.2;
+key.shadow.camera.top = 2.2; key.shadow.camera.bottom = -0.2; key.shadow.bias = -0.0005; key.shadow.radius = 6;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xcfe9e5, 1.4); rim.position.set(-2.5, 2.2, -2.5); scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-2, 1, 2.5); scene.add(fill);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(1.4, 64), new THREE.ShadowMaterial({ opacity: 0.16 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+// ---------- utilidades geométricas ----------
+const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+function closestOnSeg(p, a, b) {
+  const ab = b.clone().sub(a); const t = THREE.MathUtils.clamp(p.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1);
+  return { t, q: a.clone().addScaledVector(ab, t) };
+}
+const smooth = (e0, e1, x) => { const t = THREE.MathUtils.clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+const bump = (t, a, b, fade = 0.15) => smooth(a - fade, a + fade, t) * (1 - smooth(b - fade, b + fade, t));
+
+let base, bodyMesh, ghostMesh, joints = {}, H = 1, cmToUnit = 1;
+
+// ---------- carga ----------
+const URL_OBJ = 'https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/3dobjs/base.obj';
+new OBJLoader().load(URL_OBJ, (obj) => {
+  const names = obj.children.map(c => c.name);
+  window.__groups = names;
+  // centroides de las articulaciones (grupos joint-*)
+  const raw = {};
+  obj.children.forEach(c => {
+    if (/^joint-/.test(c.name)) {
+      c.geometry.computeBoundingBox(); const ctr = new THREE.Vector3(); c.geometry.boundingBox.getCenter(ctr);
+      raw[c.name] = ctr;
+    }
+  });
+  const body = obj.children.find(c => c.name === 'body') || obj.children.find(c => /body/.test(c.name));
+  let g = body.geometry.clone(); g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  g = mergeVertices(g, 1e-4);
+  g.computeBoundingBox();
+  const bb = g.boundingBox.clone(); const hRaw = bb.max.y - bb.min.y;
+  const s = 1.78 / hRaw; // 1,78 m
+  const cx = (bb.max.x + bb.min.x) / 2, cz = (bb.max.z + bb.min.z) / 2;
+  g.translate(-cx, -bb.min.y, -cz); g.scale(s, s, s);
+  for (const k in raw) joints[k] = raw[k].clone().sub(new THREE.Vector3(cx, bb.min.y, cz)).multiplyScalar(s);
+  window.__joints = Object.fromEntries(Object.entries(joints).map(([k, v]) => [k, v.toArray().map(n => +n.toFixed(3))]));
+  H = 1.78; cmToUnit = 0.01;
+  base = g.attributes.position.array.slice();
+  { let mn=1e9,mx=-1e9; for(let i=1;i<base.length;i+=3){mn=Math.min(mn,base[i]);mx=Math.max(mx,base[i]);} window.__bb={raw:[bb.min.toArray(),bb.max.toArray()], hRaw, s, ymin:mn, ymax:mx, nverts: base.length/3}; }
+
+  const mat = new THREE.MeshStandardMaterial({ color: 0xd9d4cc, roughness: 0.62, metalness: 0.0 });
+  bodyMesh = new THREE.Mesh(g, mat); bodyMesh.castShadow = true; scene.add(bodyMesh);
+
+  const gg = g.clone();
+  ghostMesh = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ color: 0x0f766e, wireframe: true, transparent: true, opacity: 0.18 }));
+  ghostMesh.visible = false; scene.add(ghostMesh);
+
+  prepWeights();
+  apply(bodyMesh, today); apply(ghostMesh, zero);
+  document.getElementById('msg').remove();
+}, undefined, (e) => { document.getElementById('msg').textContent = 'No se pudo cargar el modelo (¿sin red?).'; console.error(e); });
+
+// ---------- pesos por región ----------
+let W; // por vértice: {region: [peso, dirX, dirY, dirZ]}
+function J(re) { const k = Object.keys(joints).find(n => re.test(n)); return k ? joints[k] : null; }
+function prepWeights() {
+  const P = base, n = P.length / 3;
+  const L = (side) => ({
+    sh: J(new RegExp(`^joint-${side}-shoulder$`)) || J(new RegExp(`${side}-shoulder`)),
+    el: J(new RegExp(`^joint-${side}-elbow$`)) || J(new RegExp(`${side}-elbow`)),
+    wr: J(new RegExp(`^joint-${side}-hand$`)) || J(new RegExp(`${side}-wrist|${side}-hand`)),
+    hip: J(new RegExp(`^joint-${side}-upper-leg$`)) || J(new RegExp(`${side}-upper-leg|${side}-hip`)),
+    kn: J(new RegExp(`^joint-${side}-knee$`)) || J(new RegExp(`${side}-knee`)),
+    an: J(new RegExp(`^joint-${side}-ankle$`)) || J(new RegExp(`${side}-ankle|${side}-foot`)),
+  });
+  const R = L('r'), Lf = L('l');
+  const neck = J(/^joint-neck$/) || J(/neck/);
+  const pelvis = J(/^joint-pelvis$/) || J(/pelvis|spine-?5|hips/);
+  window.__used = { R, Lf, neck, pelvis };
+  const segs = [];
+  for (const S of [R, Lf]) {
+    if (S.sh && S.el) segs.push({ id: 'upperarm', a: S.sh, b: S.el });
+    if (S.el && S.wr) segs.push({ id: 'forearm', a: S.el, b: S.wr });
+    if (S.hip && S.kn) segs.push({ id: 'thigh', a: S.hip, b: S.kn });
+    if (S.kn && S.an) segs.push({ id: 'calf', a: S.kn, b: S.an });
+  }
+  if (pelvis && neck) segs.push({ id: 'torso', a: pelvis.clone().setY(pelvis.y - 0.05), b: neck });
+  const shoulderY = R.sh ? R.sh.y : 1.45;
+  const shoulderPts = [R.sh, Lf.sh].filter(Boolean);
+  W = new Array(n);
+  const p = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    p.set(P[i*3], P[i*3+1], P[i*3+2]);
+    let best = null, bd = Infinity;
+    for (const sg of segs) { const c = closestOnSeg(p, sg.a, sg.b); const d = p.distanceTo(c.q); const dd = sg.id === 'torso' ? d * 0.55 : d; if (dd < bd) { bd = dd; best = { sg, ...c, d }; } }
+    const w = {};
+    if (best) {
+      const dir = p.clone().sub(best.q); dir.y *= 0.25; if (dir.lengthSq() < 1e-10) dir.set(0,0,1); dir.normalize();
+      const t = best.t, id = best.sg.id;
+      if (id === 'upperarm') w.arm = [bump(t, 0.25, 0.85, 0.2), dir];
+      if (id === 'forearm')  w.arm = [0.45 * bump(t, 0.05, 0.7, 0.2), dir];
+      if (id === 'thigh')    w.thigh = [bump(t, 0.1, 0.85, 0.18), dir];
+      if (id === 'calf')     w.calf = [bump(t, 0.12, 0.6, 0.18), dir];
+      if (id === 'torso') {
+        const front = smooth(-0.01, 0.06, dir.z), back = smooth(0.01, -0.08, dir.z);
+        w.chest = [bump(t, 0.62, 0.86, 0.1) * (0.3 + 0.7 * front), dir];
+        w.waist = [bump(t, 0.28, 0.5, 0.12), dir];
+        w.glute = [bump(t, -0.2, 0.18, 0.12) * back, new THREE.Vector3(0, -0.15, -1).normalize()];
+        const ax = Math.abs(p.x);
+        w.breast = [bump(t, 0.6, 0.78, 0.07) * front * bump(ax, 0.045, 0.13, 0.03), new THREE.Vector3(0, 0, 1)];
+        const side = smooth(0.3, 0.8, Math.abs(dir.x));
+        w.hip = [bump(t, 0.08, 0.24, 0.07) * side, new THREE.Vector3(Math.sign(p.x), 0, 0)];
+      }
+      if (id === 'thigh' && t < 0.25) {
+        const bk = smooth(0.01, -0.06, dir.z);
+        w.glute = [bk * (1 - smooth(0.05, 0.3, t)), new THREE.Vector3(0, -0.1, -1).normalize()];
+      }
+    }
+    // hombros: deltoides alrededor de cada articulación
+    for (const sp of shoulderPts) {
+      const d = p.distanceTo(sp);
+      const fall = Math.exp(-(d * d) / (2 * 0.07 * 0.07));
+      if (fall > 0.02 && p.y > shoulderY - 0.18) {
+        const dir = p.clone().sub(sp); dir.y *= 0.4; dir.normalize();
+        const prev = w.shoulders ? w.shoulders[0] : 0;
+        if (fall > prev) w.shoulders = [fall, dir];
+      }
+    }
+    if (neck) {
+      const dn = Math.hypot(p.x - neck.x, p.z - neck.z);
+      const fy = bump(p.y, neck.y - 0.06, neck.y + 0.05, 0.03);
+      if (fy > 0.01 && dn < 0.09) { const dir = new THREE.Vector3(p.x - neck.x, 0, p.z - neck.z).normalize(); w.neck = [fy, dir]; }
+    }
+    W[i] = w;
+  }
+}
+
+function apply(mesh, m) {
+  const pos = mesh.geometry.attributes.position, A = pos.array;
+  // cm de perímetro → desplazamiento radial ≈ Δperímetro / (2π)
+  const k = cmToUnit / (2 * Math.PI);
+  const gain = { shoulders: 1.6, arm: 1.0, chest: 1.1, waist: 1.0, glute: 1.5, thigh: 1.0, calf: 1.0, breast: 1.0, hip: 1.0, neck: 1.0 };
+  for (let i = 0; i < W.length; i++) {
+    let x = base[i*3], y = base[i*3+1], z = base[i*3+2];
+    const w = W[i];
+    for (const r in w) {
+      const [wt, dir] = w[r]; const amt = ((m[r] || 0) + (MALE[r] || 0)) * k * gain[r] * wt;
+      x += dir.x * amt; y += dir.y * amt; z += dir.z * amt;
+    }
+    A[i*3] = x; A[i*3+1] = y; A[i*3+2] = z;
+  }
+  pos.needsUpdate = true; mesh.geometry.computeVertexNormals();
+}
+
+// ---------- UI ----------
+const ctls = document.getElementById('ctls');
+REGIONS.forEach(r => {
+  const d = document.createElement('div'); d.className = 'ctl';
+  d.innerHTML = `<label><span>${r.name}</span><b id="v-${r.k}">${fmt(r.def)}</b></label>
+    <input type="range" min="${r.min}" max="${r.max}" step="0.1" value="${r.def}" data-k="${r.k}">`;
+  ctls.appendChild(d);
+});
+function fmt(v) { return (v > 0 ? '+' : '') + (+v).toFixed(1).replace('.', ',') + ' cm'; }
+function summary() {
+  const top = REGIONS.slice().sort((a, b) => today[b.k] - today[a.k]).slice(0, 3);
+  document.getElementById('delta').innerHTML = `<b>Más cambio:</b> ${top.map(r => `${r.name.toLowerCase()} ${fmt(today[r.k])}`).join(' · ')}`;
+}
+summary();
+let view = 'hoy';
+ctls.addEventListener('input', (e) => {
+  const k = e.target.dataset.k; if (!k) return;
+  today[k] = +e.target.value; document.getElementById('v-' + k).textContent = fmt(today[k]);
+  summary(); if (bodyMesh) apply(bodyMesh, view === 'antes' ? zero : today);
+});
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.seg button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  view = b.dataset.v; if (!bodyMesh) return;
+  apply(bodyMesh, view === 'antes' ? zero : today);
+  ghostMesh.visible = view === 'comparar';
+  bodyMesh.material.color.set(view === 'antes' ? 0xc9c6c0 : 0xd9d4cc);
+}));
+
+window.__dbg = () => { const out={}; for (let i=0;i<W.length;i++){ for (const r in W[i]) { const wt=W[i][r][0]; out[r]=out[r]||{n:0,max:0,ymin:9,ymax:-9}; if(wt>0.05){out[r].n++; out[r].max=Math.max(out[r].max,wt); out[r].ymin=Math.min(out[r].ymin,base[i*3+1]); out[r].ymax=Math.max(out[r].ymax,base[i*3+1]);} } } return out; };
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
