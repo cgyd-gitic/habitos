@@ -4,3 +4,5 @@ dist
 .env.local
 .superpowers
 *.log
+supabase/.secrets.env
+supabase/.temp
