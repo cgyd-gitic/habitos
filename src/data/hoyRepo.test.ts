@@ -1,5 +1,6 @@
 import { composeHoyData } from './hoyRepo';
 import type { Activity } from '@domain/activities.ts';
+import { shiftDay } from '@domain/week.ts';
 
 const tpl: Record<number, Activity[]> = { 2: [{ id: 'cf', day: '', kind: 'crossfit', optional: false, details: {} }, { id: 'tr', day: '', kind: 'trabajo', optional: false, details: {} }] };
 const base = {
@@ -78,4 +79,10 @@ test('Hoy prepara las series de las gráficas (pasos, FC reposo, peso semanal y 
   expect(d.charts?.rhr).toHaveLength(14);
   expect(d.charts?.weeklyWeight.at(-1)).toEqual({ weekStart: '2026-12-07', kg: 78.2 });
   expect(d.charts?.activity).toEqual({ minutes: 60, sessions: 1, avgHr: 141 });
+});
+
+test('Hoy calcula la recuperación frente a tu línea base', () => {
+  const days = Array.from({ length: 20 }, (_, k) => ({ day: shiftDay('2026-12-08', -(k + 1)), hrv_ms: 55, rhr: 52 }))
+    .concat([{ day: '2026-12-08', hrv_ms: 40, rhr: 52 }]);
+  expect(composeHoyData({ ...base, healthDays: days as never }).readiness).toMatchObject({ status: 'baja', hrvDelta: -15 });
 });

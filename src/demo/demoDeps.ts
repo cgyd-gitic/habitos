@@ -1,3 +1,4 @@
+import { daysWithData, findInsights, type DayFeatures } from '@domain/patterns.ts';
 import type { Activity, ContextKind } from '@domain/activities.ts';
 import { DEFAULT_SETTINGS, type AjustesDeps, type Person, type Settings } from '../ajustes/AjustesScreen';
 import type { SemanaDeps, MeTime } from '../semana/SemanaScreen';
@@ -51,6 +52,20 @@ export const demoSemanaDeps: SemanaDeps = {
   },
   async loadMeTime(weekStart) { return store.meTime.get(weekStart) ?? []; },
   async saveMeTime(weekStart, items) { store.meTime.set(weekStart, items); },
+  async loadPatterns(today) {
+    // 75 días inventados con efectos reales metidos a propósito: cafeína de tarde → menos sueño; entrenar → VFC algo más baja al día siguiente; 3 cirugías.
+    const days: DayFeatures[] = Array.from({ length: 75 }, (_, k) => {
+      const w = Math.sin(k * 1.3) * 0.5 + Math.cos(k * 0.7) * 0.5;
+      return { day: shiftDay(today, k - 74), trainingMin: k % 7 < 5 ? 60 : 0, surgery: k % 23 === 10, meTime: k % 6 === 0, lateCaffeineMg: k % 3 === 0 ? 80 : 0, waterPct: 0.8 + w * 0.15 };
+    });
+    days.forEach((d, k) => {
+      const prev = days[k - 1];
+      d.sleepMin = Math.round(425 + Math.sin(k * 2.1) * 12 - (prev?.lateCaffeineMg ? 38 : 0));
+      const afterSurgery = [1, 2, 3].map(n => days[k - n]?.surgery ? n : 0).find(Boolean);
+      d.hrvMs = Math.round(58 + Math.cos(k * 1.7) * 3 - (prev?.trainingMin ? 4 : 0) - (afterSurgery ? 14 - afterSurgery * 4 : 0));
+    });
+    return { daysWithData: daysWithData(days), insights: findInsights(days) };
+  },
   async loadReview(weekStart) {
     return weeklyReview({
       weekStart, acts: buildWeek(weekStart, demoTemplate, [], {}), wake: '06:15', disconnect: '22:00',

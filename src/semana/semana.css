@@ -25,3 +25,7 @@
 .stepper button { width: 32px; height: 32px; border-radius: 8px; border: 0; background: var(--soft); font-size: 18px; cursor: pointer; }
 .sheet .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
 .status-ok { margin-top: 10px; text-align: center; font-weight: 600; color: var(--acc-ink); }
+.patterns .t svg { color: var(--acc); }
+.pattern { align-items: flex-start; line-height: 1.35; }
+.pattern .chip { flex: none; }
+.pattern-foot { margin-top: 6px; }

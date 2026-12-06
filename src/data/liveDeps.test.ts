@@ -77,3 +77,13 @@ test('el repaso carga la semana y sus datos de Salud', async () => {
   const r = await reviewRepo(db).loadReview('2026-11-30');
   expect(r).toMatchObject({ sleepAvgMin: 410, personsContacted: 1, meTimeCount: 1 });
 });
+
+test('patternsRepo lee 90 días y resume cuántos días tienen datos', async () => {
+  const { patternsRepo } = await import('./liveDeps');
+  const db = fakeDb({ health_daily: [{ day: '2026-12-05', hrv_ms: 50 }, { day: '2026-12-06', sleep_min: 400 }], settings: [{ fallback_weight_kg: 80 }] });
+  const selects: string[] = [];
+  const orig = db.select.bind(db);
+  db.select = async (t, f) => { selects.push(t); return orig(t, f); };
+  expect(await patternsRepo(db).loadPatterns('2026-12-06')).toEqual({ daysWithData: 2, insights: [] });
+  expect(selects).toEqual(expect.arrayContaining(['health_daily', 'health_workout', 'activity', 'water_log', 'me_time']));
+});

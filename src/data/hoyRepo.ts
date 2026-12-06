@@ -3,6 +3,7 @@ import type { Activity } from '@domain/activities.ts';
 import { DRINKS, drinkById, hydrationMl } from '@domain/drinks.ts';
 import { supplementsForDay, type Supplement } from '@domain/supplements.ts';
 import { weightTrend } from '@domain/weightTrend.ts';
+import { readiness } from '@domain/patterns.ts';
 import { dailySeries, todayActivity, weeklyWeightMeans } from '@domain/healthSeries.ts';
 import { buildWeek, classifyDay, composeWeekActs, ownBlocksOf, shiftDay } from '@domain/week.ts';
 import { trainingMinutes, waterTargetMl } from '@domain/notifications.ts';
@@ -47,6 +48,7 @@ export function composeHoyData(r: HoyRaw): HoyData {
     meTime: r.meTime.filter(m => m.day === r.day).map(m => ({ start: m.start.slice(0, 5), label: m.label })),
     supplements: supplementsForDay(r.supplements ?? [], today, r.wake ?? '06:15', r.disconnect ?? '22:00', r.supplementLogs ?? [], r.day),
     weight: weightTrend(r.healthDays, r.day),
+    readiness: readiness(r.healthDays, r.day),
     charts: {
       steps: dailySeries(r.healthDays, r.day, 'steps', 7),
       sleep: dailySeries(r.healthDays, r.day, 'sleep_min', 7),

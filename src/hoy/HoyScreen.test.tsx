@@ -122,3 +122,15 @@ test('las tarjetas principales llevan icono decorativo', () => {
   const { container } = (renderHoy(), { container: document.body });
   expect(container.querySelectorAll('.t svg[aria-hidden="true"]').length).toBeGreaterThanOrEqual(4);
 });
+
+test('recuperación baja: lo dice con texto y sugiere bajar intensidad', () => {
+  renderHoy({ readiness: { status: 'baja', hrvDelta: -9, rhrDelta: 3, baselineDays: 28 } });
+  expect(screen.getByText('Recuperación baja')).toBeVisible();
+  expect(screen.getByText(/VFC 9 ms por debajo de tu nivel/)).toBeVisible();
+  expect(screen.getByText(/técnica o intensidad moderada/)).toBeVisible();
+});
+
+test('mientras aprende tu nivel, dice cuántos días lleva', () => {
+  renderHoy({ readiness: { status: 'faltan_datos', hrvDelta: null, rhrDelta: null, baselineDays: 3 } });
+  expect(screen.getByText(/Aprendiendo tu nivel: 3 de 7 días con VFC/)).toBeVisible();
+});

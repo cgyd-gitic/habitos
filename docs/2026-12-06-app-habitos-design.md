@@ -265,3 +265,18 @@ Tablas principales: `week_template`, `week_plan` (semana), `activity` (etiqueta 
 - **Volumen por grupo prioritario (fase 2, Entreno):** series efectivas semanales de pierna, glúteo y hombro/brazo (objetivo 10–20), sumando CrossFit y fuerza, con progresión de cargas.
 - **Repaso del sábado (ya):** al planificar, Semana muestra la semana que acaba: sueño medio, entrenos hechos frente a planificados, personas contactadas, «Tiempo para ti», suplementos tomados y tendencia de peso.
 - **Suplementos tomados (ya):** Hoy lista los suplementos del día con su hora y un botón «Tomado»; funciona sin conexión.
+
+## 13. Patrones personales (aprendizaje con tus datos, 6 dic 2026)
+
+**Por qué:** que la app conozca cada vez mejor tus hábitos y ajuste lo que necesitas, sin cajas negras: cada conclusión dice de qué datos sale.
+
+**Enfoque elegido:** estadística personal explicable que se recalcula en el dispositivo cada vez que abres la app (los datos ya están en tu Supabase; nada sale a terceros). Un modelo predictivo se deja para cuando haya meses de datos.
+
+1. **Línea base personal**: mediana y desviación robusta de los 28 días anteriores para VFC y FC en reposo (mínimo 7 días).
+2. **Estado de recuperación de hoy** (Hoy → Recuperación): VFC ≥1 desviación por debajo de tu base o FC en reposo ≥1,5 por encima → «baja» (sugerencia: técnica o intensidad moderada y dormir antes); VFC por encima y FC no elevada → «buena»; resto «normal». Solo sugiere, nunca cambia el plan.
+3. **Detector de patrones hábito → resultado** (repaso del sábado, «Lo que dicen tus datos»): compara los días con y sin un hábito y su efecto esa noche o la mañana siguiente:
+   cafeína después de las 14:00 → sueño; noches de menos de 6 h → VFC; entrenar → VFC del día siguiente; llegar al 90 % del agua → VFC del día siguiente; ≥10 000 pasos → sueño; tiempo para ti → VFC del día siguiente; y cuántos días tarda la VFC en volver a tu nivel tras una cirugía.
+   Reglas: al menos 5 días en cada grupo, diferencia práctica mínima (15 min de sueño, 3 ms de VFC) y t de Welch ≥ 2. Con t ≥ 2,5 y ≥ 8 días por grupo se marca «probable»; si no, «indicio». Máximo 3 conclusiones, las más sólidas primero, con el número de días en que se basa.
+4. **Siempre aprendiendo**: se recalcula con los últimos 90 días; mientras no haya bastante, la tarjeta dice cuántos días lleva y cuántos faltan.
+
+**Fuera de esta entrega:** cambiar avisos automáticamente (se propondrán como sugerencia que aceptas), modelo predictivo, volumen por grupo muscular (fase 2).

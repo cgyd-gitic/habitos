@@ -9,7 +9,8 @@ import type { HealthDailyRow } from '@domain/health.ts';
 import { DRINKS, CAFFEINE_CUTOFF, CAFFEINE_MAX_MG, hydrationMl, type Drink } from '@domain/drinks.ts';
 import type { WeightTrend } from '@domain/weightTrend.ts';
 import type { Point } from '@domain/healthSeries.ts';
-import { Activity as ActivityIcon, BellOff, Droplets, HeartPulse, Moon, Pill, Scale, Users, Watch, type LucideIcon } from 'lucide-react';
+import type { Readiness } from '@domain/patterns.ts';
+import { Activity as ActivityIcon, BatteryLow, BatteryFull, BatteryMedium, BellOff, Droplets, HeartPulse, Moon, Pill, Scale, Users, Watch, type LucideIcon } from 'lucide-react';
 import { chipLabel } from '../semana/DayRow';
 import { BarChart, LineChart, dayLabel, longDay } from './charts';
 import './hoy.css';
@@ -24,6 +25,7 @@ export interface HoyData {
   meTime: { start: string; label: string }[];
   balance: { workHours: number; otherHours: number };
   charts?: HoyCharts;
+  readiness?: Readiness;
 }
 export interface HoyCharts {
   steps: Point[]; sleep: Point[]; rhr: Point[]; hrv: Point[];
@@ -61,6 +63,29 @@ function weekDelta(ws: { kg: number | null }[]): string | null {
   if (v.length < 2) return null;
   const d = Math.round((v[v.length - 1] - v[v.length - 2]) * 10) / 10;
   return `${d > 0 ? '+' : ''}${kg1(d)} kg vs semana anterior`;
+}
+const READINESS = {
+  baja: { icon: BatteryLow, title: 'Recuperación baja', tip: 'Hoy mejor técnica o intensidad moderada, y acostarte antes.' },
+  normal: { icon: BatteryMedium, title: 'Recuperación normal', tip: 'Dentro de lo habitual: sigue el plan.' },
+  buena: { icon: BatteryFull, title: 'Recuperación buena', tip: 'Buen día para apretar si toca entreno.' },
+} as const;
+function ReadinessLine({ r }: { r: Readiness }) {
+  if (r.status === 'faltan_datos') {
+    return <p className="muted readiness-learn">{r.baselineDays < 7 ? `Aprendiendo tu nivel: ${r.baselineDays} de 7 días con VFC.` : 'Sin VFC de hoy todavía.'}</p>;
+  }
+  const k = READINESS[r.status]; const I = k.icon;
+  const parts: string[] = [];
+  if (r.hrvDelta !== null && r.hrvDelta !== 0) parts.push(`VFC ${Math.abs(r.hrvDelta)} ms ${r.hrvDelta < 0 ? 'por debajo' : 'por encima'} de tu nivel`);
+  if (r.rhrDelta !== null && r.rhrDelta !== 0) parts.push(`FC en reposo ${r.rhrDelta > 0 ? '+' : '−'}${Math.abs(r.rhrDelta)} ppm`);
+  return (
+    <div className={`readiness ${r.status}`}>
+      <I size={20} aria-hidden="true" />
+      <div>
+        <b>{k.title}</b>
+        <p className="muted">{parts.length ? `${parts.join(' · ')}. ` : ''}{k.tip}</p>
+      </div>
+    </div>
+  );
 }
 const liters = (ml: number) => `${(ml / 1000).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} L`;
 const avg = (pts: Point[]) => { const v = pts.map(p => p.value).filter((x): x is number => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
@@ -185,14 +210,15 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
         </div>
       </div>
 
-      {c && (has(c.sleep) || has(c.rhr) || has(c.hrv)) && (
+      {((c && (has(c.sleep) || has(c.rhr) || has(c.hrv))) || data.readiness) && (
         <div className="card">
           <T icon={HeartPulse}>Recuperación</T>
-          {has(c.sleep) && <><div className="chart-head"><b>Sueño, últimos 7 días</b><span className="muted">media {hm(avg(c.sleep))}</span></div>
+          {data.readiness && <ReadinessLine r={data.readiness} />}
+          {c && has(c.sleep) && <><div className="chart-head"><b>Sueño, últimos 7 días</b><span className="muted">media {hm(avg(c.sleep))}</span></div>
             <BarChart title="Sueño, últimos 7 días" format={hm} highlight={lastIdx(c.sleep)} {...daySeries(c.sleep)} /></>}
-          {has(c.rhr) && <><div className="chart-head"><b>FC en reposo, 14 días</b><span className="muted">más baja, mejor</span></div>
+          {c && has(c.rhr) && <><div className="chart-head"><b>FC en reposo, 14 días</b><span className="muted">más baja, mejor</span></div>
             <LineChart title="FC en reposo, 14 días" format={v => `${Math.round(v)} ppm`} {...daySeries(c.rhr, 'd MMM')} /></>}
-          {has(c.hrv) && <><div className="chart-head"><b>VFC, 14 días</b><span className="muted">más alta, mejor</span></div>
+          {c && has(c.hrv) && <><div className="chart-head"><b>VFC, 14 días</b><span className="muted">más alta, mejor</span></div>
             <LineChart title="VFC, 14 días" format={v => `${Math.round(v)} ms`} {...daySeries(c.hrv, 'd MMM')} /></>}
         </div>
       )}

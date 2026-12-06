@@ -75,6 +75,12 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 - **Semana sin generar:** aviso el sábado 20:00 y el domingo 12:00 y 20:00 (y el lunes 08:00 si sigue sin generar).
 - Los cambios en Ajustes vuelven a programar los avisos de la semana al momento.
 
+## Patrones personales
+
+La app aprende de tus propios datos (últimos 90 días, calculado en el móvil; nada sale a terceros):
+- **Hoy → Recuperación**: compara la VFC y la FC en reposo de hoy con tu nivel de los 28 días anteriores y sugiere intensidad.
+- **Semana → Lo que dicen tus datos**: relaciones hábito → resultado (cafeína de tarde, sueño corto, entrenar, agua, pasos, tiempo para ti, recuperación tras cirugía), solo si hay al menos 5 días en cada grupo y la diferencia importa. Detalle en `docs/2026-12-06-app-habitos-design.md` §13.
+
 ## Estructura
 
 | Carpeta | Qué hay |

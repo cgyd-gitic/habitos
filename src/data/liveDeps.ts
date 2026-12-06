@@ -1,3 +1,5 @@
+import { buildFeatures, daysWithData, findInsights } from '@domain/patterns.ts';
+import type { PatternsSummary } from '../semana/PatternsCard';
 import { shiftDay } from '@domain/week.ts';
 import type { Activity } from '@domain/activities.ts';
 import type { Supplement } from '@domain/supplements.ts';
@@ -79,6 +81,31 @@ export const reviewRepo = (db: DbPort = supabaseDb) => ({
   },
 });
 
+export const PATTERN_WINDOW_DAYS = 90;
+
+/** Patrones personales: últimos 90 días, recalculados en el dispositivo cada vez. */
+export const patternsRepo = (db: DbPort = supabaseDb) => ({
+  async loadPatterns(today: string): Promise<PatternsSummary> {
+    const from = shiftDay(today, -PATTERN_WINDOW_DAYS + 1);
+    const [healthDays, workouts, activities, waterLogs, meTime, settings] = await Promise.all([
+      db.select('health_daily', { gte: { day: from }, lte: { day: today } }),
+      db.select('health_workout', { gte: { start_at: `${shiftDay(from, -1)}T00:00:00Z` } }),
+      db.select('activity', { gte: { day: from }, lte: { day: today } }),
+      db.select('water_log', { gte: { day: from }, lte: { day: today } }),
+      db.select('me_time', { gte: { day: from }, lte: { day: today } }),
+      db.select('settings'),
+    ]);
+    const weights = (healthDays as { day: string; weight_kg?: number }[]).filter(h => h.weight_kg).sort((a, b) => b.day.localeCompare(a.day));
+    const features = buildFeatures({
+      from, to: today, weightKg: Number(weights[0]?.weight_kg ?? settings[0]?.fallback_weight_kg ?? 75),
+      healthDays: healthDays as never, workouts: workouts as never,
+      activities: activities.map(a => ({ day: String(a.day), kind: String(a.kind) })),
+      waterLogs: waterLogs as never, meTime: meTime.map(m => ({ day: String(m.day) })),
+    });
+    return { daysWithData: daysWithData(features), insights: findInsights(features) };
+  },
+});
+
 export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Promise<{ count: number }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; ajustes: AjustesDeps; send: (op: QueuedOp) => Promise<void> } {
   const send = (op: QueuedOp) => sendOp(op, db);
   return {
@@ -90,6 +117,7 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
       generateWeek: gen,
       ...meTimeRepo(db),
       ...reviewRepo(db),
+      ...patternsRepo(db),
     },
     hoy: {
       loadRaw: day => loadHoyRaw(day, db),

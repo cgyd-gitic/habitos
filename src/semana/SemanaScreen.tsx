@@ -10,6 +10,7 @@ import { DayRow } from './DayRow';
 import { ReviewCard } from './ReviewCard';
 import type { WeeklyReview } from '@domain/weeklyReview.ts';
 import { Tray, TRAY } from './Tray';
+import { PatternsCard, type PatternsSummary } from './PatternsCard';
 import { ActivitySheet, CongressSheet, MeTimeSheet, SimpleSheet, SurgerySheet } from './DetailSheet';
 import './semana.css';
 
@@ -24,6 +25,8 @@ export interface SemanaDeps {
   saveMeTime?(weekStart: string, items: MeTime[]): Promise<void>;
   /** Repaso de la semana anterior a la que se planifica. */
   loadReview?(weekStart: string): Promise<WeeklyReview>;
+  /** Patrones personales de los últimos 90 días. */
+  loadPatterns?(today: string): Promise<PatternsSummary>;
 }
 
 /** Sábado y domingo se planifica la semana siguiente. */
@@ -55,10 +58,12 @@ export function SemanaScreen({ weekStart = defaultWeekStart(), deps }: { weekSta
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState<WeeklyReview | null>(null);
+  const [patterns, setPatterns] = useState<PatternsSummary | null>(null);
 
   useEffect(() => {
     let alive = true;
     deps.loadReview?.(shiftDay(weekStart, -7)).then(r => { if (alive) setReview(r); }).catch(() => undefined);
+    deps.loadPatterns?.(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })).then(p => { if (alive) setPatterns(p); }).catch(() => undefined);
     return () => { alive = false; };
   }, [weekStart, deps]);
 
@@ -166,6 +171,7 @@ export function SemanaScreen({ weekStart = defaultWeekStart(), deps }: { weekSta
       <div className="eyebrow">Planifica {range}</div>
       <h1 className="title">Tu semana.</h1>
       {review && <ReviewCard r={review} />}
+      {patterns && <PatternsCard p={patterns} />}
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <div className="card week">
           {days.map((d, i) => (

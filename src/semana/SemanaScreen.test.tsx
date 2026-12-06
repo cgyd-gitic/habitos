@@ -101,3 +101,22 @@ test('sin datos de Salud el repaso lo dice en vez de mostrar ceros', async () =>
   expect(await screen.findByText('Repaso de la semana')).toBeVisible();
   expect(screen.getAllByText('sin datos').length).toBeGreaterThanOrEqual(2);
 });
+
+test('«Lo que dicen tus datos» muestra los patrones con su solidez y en cuántos días se basan', async () => {
+  const loadPatterns = vi.fn(async () => ({ daysWithData: 60, insights: [
+    { id: 'cafeina_tarde', text: 'Los días con cafeína después de las 14:00 duermes 40 min menos esa noche (30 días).', diff: -40, nWith: 12, nWithout: 18, strength: 'probable' as const },
+    { id: 'entreno', text: 'La mañana después de entrenar tu VFC es 4 ms más baja (40 días).', diff: -4, nWith: 20, nWithout: 20, strength: 'indicio' as const },
+  ] }));
+  renderSemana(TEMPLATE_WEEK, { loadPatterns });
+  expect(await screen.findByText('Lo que dicen tus datos')).toBeVisible();
+  expect(loadPatterns).toHaveBeenCalled();
+  expect(screen.getByText(/duermes 40 min menos/)).toBeVisible();
+  expect(screen.getByText('Probable')).toBeVisible();
+  expect(screen.getByText('Indicio')).toBeVisible();
+  expect(screen.getByText(/60 días de datos/)).toBeVisible();
+});
+
+test('con pocos datos dice cuánto lleva aprendiendo', async () => {
+  renderSemana(TEMPLATE_WEEK, { loadPatterns: async () => ({ daysWithData: 5, insights: [] }) });
+  expect(await screen.findByText(/Llevo 5 días aprendiendo; con 14 empiezo a buscar patrones/)).toBeVisible();
+});
