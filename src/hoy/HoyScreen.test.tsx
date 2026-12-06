@@ -1,0 +1,56 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HoyScreen, type HoyData, type HoyDeps } from './HoyScreen';
+import type { Mismatch } from '@domain/today.ts';
+
+const MOVED: Mismatch = { kind: 'moved', activityId: 'cf', from: '07:00', to: '10:12', workout: { start_at: '2026-12-08T09:12:00Z', end_at: '2026-12-08T10:05:00Z', type: 'HIIT', avg_hr: 138 } };
+
+function renderHoy(over: Partial<HoyData & HoyDeps> = {}) {
+  const data: HoyData = {
+    day: '2026-12-08', dayType: 'libre', ctx: 'festivo', acts: [], mismatches: [], waterMl: 0, targetMl: 3400,
+    health: { sleep_min: 430, hrv_ms: 58 }, persons: [], meTime: [], balance: { workHours: 30, otherHours: 6 }, ...over,
+  };
+  const deps: HoyDeps = { acceptMove: vi.fn(), enqueueWater: vi.fn(), markContacted: vi.fn(), ...over };
+  render(<HoyScreen data={data} deps={deps} />);
+  return deps;
+}
+
+test('muestra la sugerencia de Salud y «Sí, muévelo» la acepta', async () => {
+  const deps = renderHoy({ mismatches: [MOVED] });
+  expect(screen.getByText(/Entreno detectado 10:12/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, muévelo' }));
+  expect(deps.acceptMove).toHaveBeenCalledWith(MOVED);
+});
+
+test('«No» no modifica el plan', async () => {
+  const deps = renderHoy({ mismatches: [MOVED] });
+  await userEvent.click(screen.getByRole('button', { name: 'No' }));
+  expect(deps.acceptMove).not.toHaveBeenCalled();
+  expect(screen.queryByText(/Entreno detectado/)).toBeNull();
+});
+
+test('+250 ml sin conexión se encola y suma en pantalla', async () => {
+  const deps = renderHoy({ waterMl: 1000, targetMl: 3400 });
+  await userEvent.click(screen.getByRole('button', { name: '+250 ml' }));
+  expect(deps.enqueueWater).toHaveBeenCalledWith(250);
+  expect(screen.getByText(/1,25 L/)).toBeVisible();
+});
+
+test('sin sueño de anoche muestra «Sin datos de anoche»', () => {
+  renderHoy({ health: null });
+  expect(screen.getByText('Sin datos de anoche')).toBeVisible();
+});
+
+test('Presente: persona vencida con «Hecho»', async () => {
+  const deps = renderHoy({ persons: [{ id: 'a', name: 'Mamá', daysSince: 6 }] });
+  expect(screen.getByText('Mamá')).toBeVisible();
+  expect(screen.getByText('hace 6 días')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Hecho: Mamá' }));
+  expect(deps.markContacted).toHaveBeenCalledWith('a');
+  expect(screen.queryByText('Mamá')).toBeNull();
+});
+
+test('balance semanal sin juicio', () => {
+  renderHoy();
+  expect(screen.getByText('Trabajo 30 h · Resto 6 h')).toBeVisible();
+});

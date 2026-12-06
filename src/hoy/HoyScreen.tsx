@@ -1,0 +1,120 @@
+import { useState } from 'react';
+import { format, parseISO } from 'date-fns';
+import { es } from 'date-fns/locale';
+import type { Activity, ContextKind } from '@domain/activities.ts';
+import { CONTEXT_LABELS } from '@domain/activities.ts';
+import type { DayType } from '@domain/week.ts';
+import type { Mismatch } from '@domain/today.ts';
+import type { HealthDailyRow } from '@domain/health.ts';
+import { chipLabel } from '../semana/DayRow';
+import './hoy.css';
+
+export interface HoyData {
+  day: string; dayType: DayType; ctx?: ContextKind; acts: Activity[];
+  mismatches: Mismatch[]; waterMl: number; targetMl: number;
+  health: Pick<HealthDailyRow, 'sleep_min' | 'hrv_ms' | 'rhr'> | null;
+  persons: { id: string; name: string; daysSince: number | null }[];
+  meTime: { start: string; label: string }[];
+  balance: { workHours: number; otherHours: number };
+}
+export interface HoyDeps {
+  acceptMove(m: Mismatch): void | Promise<void>;
+  enqueueWater(ml: number): void | Promise<void>;
+  markContacted(personId: string): void | Promise<void>;
+}
+
+const DAY_TYPE: Record<DayType, string> = {
+  trabajo: 'Trabajo', cirugia_d1: 'Cirugía · día 1', cirugia_seguimiento: 'Cirugía · seguimiento', congreso: 'Congreso', libre: 'Día libre',
+};
+const liters = (ml: number) => `${(ml / 1000).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} L`;
+const hm = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, '0')}`;
+
+export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
+  const [water, setWater] = useState(data.waterMl);
+  const [dismissed, setDismissed] = useState<number[]>([]);
+  const [contacted, setContacted] = useState<string[]>([]);
+  const date = format(parseISO(data.day), "EEEE d MMM", { locale: es });
+  const pct = Math.min(100, Math.round((water / Math.max(data.targetMl, 1)) * 100));
+  const pending = data.mismatches.map((m, i) => ({ m, i })).filter(x => !dismissed.includes(x.i));
+  const persons = data.persons.filter(p => !contacted.includes(p.id));
+
+  return (
+    <main className="screen">
+      <div className="hoy-head">
+        <div className="eyebrow" style={{ textTransform: 'capitalize' }}>{date} · {data.ctx ? CONTEXT_LABELS[data.ctx] : DAY_TYPE[data.dayType]}</div>
+        <a href="#/ajustes" className="gear" aria-label="Ajustes">⚙︎</a>
+      </div>
+      <h1 className="title">{greeting(data)}</h1>
+      <div className="chips-row">
+        {data.acts.map(a => <span key={a.id} className={`chip ${a.kind === 'cirugia' ? 'k' : a.kind === 'trabajo' || a.kind === 'clase' ? 'g' : ''}`}>{chipLabel(a)}</span>)}
+      </div>
+
+      {pending.map(({ m, i }) => (
+        <div key={i} className="card mismatch">
+          <div className="t">Detectado en Salud</div>
+          <p className="mm-text">
+            {m.kind === 'moved'
+              ? <>Entreno detectado {fmtTime(m.workout.start_at)}{m.workout.avg_hr ? ` · FC media ${m.workout.avg_hr}` : ''}. El plan decía {m.from}. ¿Lo muevo?</>
+              : <>Entreno detectado {fmtTime(m.workout.start_at)} que no estaba en el plan. ¿Lo añado?</>}
+          </p>
+          <div className="mm-actions">
+            <button type="button" className="btn ghost" onClick={() => setDismissed(d => [...d, i])}>No</button>
+            <button type="button" className="btn" onClick={async () => { await deps.acceptMove(m); setDismissed(d => [...d, i]); }}>
+              {m.kind === 'moved' ? 'Sí, muévelo' : 'Sí, añádelo'}
+            </button>
+          </div>
+        </div>
+      ))}
+
+      <div className="card dark">
+        <div className="t">Agua</div>
+        <div className="water-row">
+          <div className="big">{liters(water)} <span className="of">de {liters(data.targetMl)}</span></div>
+          <button type="button" className="chip add" onClick={() => { setWater(w => w + 250); void deps.enqueueWater(250); }}>+250 ml</button>
+        </div>
+        <div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progreso de agua"><b style={{ width: `${pct}%` }} /></div>
+      </div>
+
+      <div className="grid2">
+        <div className="card">
+          <div className="t">Sueño</div>
+          {data.health?.sleep_min ? <div className="big">{hm(data.health.sleep_min)}</div> : <div className="muted">Sin datos de anoche</div>}
+        </div>
+        <div className="card">
+          <div className="t">VFC</div>
+          {data.health?.hrv_ms ? <div className="big">{Math.round(data.health.hrv_ms)} <span className="muted">ms</span></div> : <div className="muted">—</div>}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="t">Presente</div>
+        {persons.map(p => (
+          <div key={p.id} className="line">
+            <span>{p.name}</span>
+            <span className="presente-r">
+              <span className="muted">{p.daysSince === null ? 'sin registro' : `hace ${p.daysSince} días`}</span>
+              <button type="button" className="chip g" aria-label={`Hecho: ${p.name}`} onClick={() => { setContacted(c => [...c, p.id]); void deps.markContacted(p.id); }}>Hecho</button>
+            </span>
+          </div>
+        ))}
+        {data.meTime.map((m, i) => <div key={i} className="line"><span>Tiempo para ti · {m.label}</span><span className="muted">{m.start}</span></div>)}
+        {!persons.length && !data.meTime.length && <div className="muted">Nada pendiente hoy.</div>}
+        <div className="balance">
+          <div className="muted">Trabajo {fmtH(data.balance.workHours)} h · Resto {fmtH(data.balance.otherHours)} h</div>
+          <div className="bar light"><b style={{ width: `${Math.round(100 * data.balance.otherHours / Math.max(1, data.balance.workHours + data.balance.otherHours))}%` }} /></div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+const fmtH = (h: number) => h.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+
+function greeting(d: HoyData): string {
+  if (d.dayType === 'cirugia_d1') return 'Día de cirugía. Agua y comida.';
+  if (d.dayType === 'cirugia_seguimiento') return 'Seguimiento. Cuida el sueño.';
+  if (d.dayType === 'congreso') return 'Congreso. Lo mínimo, bien hecho.';
+  const training = d.acts.find(a => ['crossfit', 'cf_equipo', 'fuerza', 'gimnasticos'].includes(a.kind) && !a.optional);
+  return training ? `Hoy toca ${chipLabel(training)}.` : 'Buenos días.';
+}

@@ -4,6 +4,8 @@ import type { WeekPlanRow } from '../data/weekRepo';
 import { buildWeek, shiftDay } from '@domain/week.ts';
 import { planDay } from '@domain/notifications.ts';
 import { USER_TEMPLATE } from './template';
+import type { HoySource } from '../hoy/HoyContainer';
+import { weekStartOf } from '../data/hoyRepo';
 
 /** Datos en memoria para ver la app sin Supabase (modo demostración). */
 const store = {
@@ -45,4 +47,28 @@ export const demoSemanaDeps: SemanaDeps = {
   },
   async loadMeTime(weekStart) { return store.meTime.get(weekStart) ?? []; },
   async saveMeTime(weekStart, items) { store.meTime.set(weekStart, items); },
+};
+
+const water: { day: string; ml: number }[] = [];
+const contacts: { person_id: string; at: string }[] = [];
+
+export const demoHoySource: HoySource = {
+  async loadRaw(day) {
+    const ws = weekStartOf(day);
+    const y = shiftDay(day, -1);
+    const week = await demoSemanaDeps.loadWeek(ws);
+    return {
+      day, week, template: USER_TEMPLATE,
+      healthDays: [{ day: y, sleep_min: 431, hrv_ms: 58, weight_kg: 78.4 }],
+      workouts: [{ start_at: `${day}T09:12:00.000Z`, end_at: `${day}T10:05:00.000Z`, type: 'HIIT', avg_hr: 138, source: 'Polar' }],
+      waterLogs: water.filter(w => w.day === day),
+      persons: [{ id: 'p1', name: 'Mamá', every_days: 5 }, { id: 'p2', name: 'Marc', every_days: 10 }],
+      contacts: [{ person_id: 'p1', at: `${shiftDay(day, -6)}T18:00:00Z` }, { person_id: 'p2', at: `${shiftDay(day, -3)}T18:00:00Z` }, ...contacts],
+      meTime: (store.meTime.get(ws) ?? []).map(m => ({ day: m.day, start: m.start, label: m.label })),
+      fallbackWeightKg: 78,
+    };
+  },
+  async acceptMove() { /* en demo no se guarda */ },
+  async addWater(day, ml) { water.push({ day, ml }); },
+  async markContacted(id) { contacts.push({ person_id: id, at: new Date().toISOString() }); },
 };

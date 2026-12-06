@@ -1,0 +1,18 @@
+.hoy-head { display: flex; justify-content: space-between; align-items: center; }
+.gear { font-size: 20px; color: var(--muted); text-decoration: none; padding: 4px 8px; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.mismatch { border: 1.5px solid var(--acc); }
+.mismatch .t { color: var(--acc-ink); }
+.mm-text { font-size: 14px; line-height: 1.4; margin-bottom: 10px; }
+.mm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.big { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+.of { font-size: 14px; color: #b9bdaf; font-weight: 500; }
+.water-row { display: flex; justify-content: space-between; align-items: center; }
+.chip.add { background: var(--acc); color: #fff; font-size: 14px; padding: 8px 12px; cursor: pointer; }
+.bar { height: 8px; background: #333; border-radius: 4px; margin-top: 10px; overflow: hidden; }
+.bar b { display: block; height: 100%; background: var(--acc); }
+.bar.light { background: var(--line); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.presente-r { display: flex; gap: 8px; align-items: center; }
+.presente-r .chip { cursor: pointer; }
+.balance { margin-top: 10px; }
