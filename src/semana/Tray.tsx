@@ -30,12 +30,12 @@ function TrayChip({ item, selected, onSelect }: { item: TrayItem; selected: bool
   );
 }
 
-export function Tray({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null) => void }) {
+export function Tray({ selected, onSelect, items = TRAY }: { selected: string | null; onSelect: (id: string | null) => void; items?: TrayItem[] }) {
   return (
     <div className="tray">
       <div className="t muted" style={{ marginBottom: 8 }}>{selected ? 'Toca un día para colocarla' : 'Arrastra a un día (o toca y luego el día)'}</div>
       <div className="chips">
-        {TRAY.map(t => <TrayChip key={t.id} item={t} selected={selected === t.id} onSelect={() => onSelect(selected === t.id ? null : t.id)} />)}
+        {items.map(t => <TrayChip key={t.id} item={t} selected={selected === t.id} onSelect={() => onSelect(selected === t.id ? null : t.id)} />)}
       </div>
     </div>
   );

@@ -1,0 +1,59 @@
+import type { DbPort, Row } from './db';
+import { loadHoyRaw } from './hoyRepo';
+import { ajustesRepo, meTimeRepo, sendOp } from './liveDeps';
+
+function fakeDb(seed: Record<string, Row[]> = {}) {
+  const calls: { op: string; table: string; arg: unknown; extra?: unknown }[] = [];
+  const db: DbPort & { calls: typeof calls } = {
+    calls,
+    async select(table) { return seed[table] ?? []; },
+    async upsert(table, row, onConflict) { calls.push({ op: 'upsert', table, arg: row, extra: onConflict }); return { id: 'new', ...row }; },
+    async insert(table, rows) { calls.push({ op: 'insert', table, arg: rows }); },
+    async remove(table, match) { calls.push({ op: 'remove', table, arg: match }); },
+  };
+  return db;
+}
+
+test('sendOp de agua hace upsert idempotente por client_id', async () => {
+  const db = fakeDb();
+  await sendOp({ table: 'water_log', clientId: 'c1', row: { day: '2026-12-07', ml: 250, client_id: 'c1' } }, db);
+  expect(db.calls[0]).toMatchObject({ op: 'upsert', table: 'water_log', extra: 'client_id' });
+});
+
+test('sendOp de contacto inserta la fila', async () => {
+  const db = fakeDb();
+  await sendOp({ table: 'contact_log', clientId: 'c2', row: { person_id: 'p1', at: '2026-12-07T10:00:00Z' } }, db);
+  expect(db.calls[0]).toMatchObject({ op: 'insert', table: 'contact_log', arg: [{ person_id: 'p1', at: '2026-12-07T10:00:00Z' }] });
+});
+
+test('me_time se lee como {day, start, label} y se reescribe la semana', async () => {
+  const db = fakeDb({ me_time: [{ id: 'm1', day: '2026-12-09', start_at: '19:30:00', label: 'Leer' }] });
+  const r = meTimeRepo(db);
+  expect(await r.loadMeTime('2026-12-07')).toEqual([{ id: 'm1', day: '2026-12-09', start: '19:30', label: 'Leer' }]);
+  await r.saveMeTime('2026-12-07', [{ id: 'x', day: '2026-12-10', start: '18:00', label: 'Paseo' }]);
+  expect(db.calls).toEqual([
+    { op: 'remove', table: 'me_time', arg: { id: 'm1' } },
+    { op: 'insert', table: 'me_time', arg: [{ day: '2026-12-10', start_at: '18:00', label: 'Paseo' }] },
+  ]);
+});
+
+test('loadHoyRaw adapta me_time de la base de datos', async () => {
+  const db = fakeDb({ me_time: [{ id: 'm1', day: '2026-12-09', start_at: '19:30:00', label: 'Leer' }] });
+  const raw = await loadHoyRaw('2026-12-09', db);
+  expect(raw.meTime).toEqual([{ day: '2026-12-09', start: '19:30', label: 'Leer' }]);
+});
+
+test('ajustes: sin fila de settings devuelve null (primer uso)', async () => {
+  expect(await ajustesRepo(fakeDb()).loadSettings()).toBeNull();
+});
+
+test('ajustes: guardar settings hace upsert por user_id', async () => {
+  const db = fakeDb();
+  await ajustesRepo(db).saveSettings({ sex: 'm', height_cm: 178, fallback_weight_kg: 78.5, wake_time: '06:15', disconnect_time: '22:00', work_start: '08:30', work_end: '18:00', rules: {} });
+  expect(db.calls[0]).toMatchObject({ op: 'upsert', table: 'settings', extra: 'user_id', arg: { sex: 'm', height_cm: 178 } });
+});
+
+test('ajustes: añadir persona devuelve la fila creada', async () => {
+  const db = fakeDb();
+  expect(await ajustesRepo(db).addPerson({ name: 'Mamá', every_days: 5 })).toEqual({ id: 'new', name: 'Mamá', every_days: 5 });
+});

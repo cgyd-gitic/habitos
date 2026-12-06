@@ -56,7 +56,7 @@ export async function loadHoyRaw(day: string, db: DbPort = supabaseDb): Promise<
   return {
     day, week, template, healthDays: healthDays as unknown as HealthDailyRow[], workouts: workouts as unknown as HealthWorkoutRow[],
     waterLogs: waterLogs as { day: string; ml: number }[], persons: persons as HoyRaw['persons'], contacts: contacts as HoyRaw['contacts'],
-    meTime: meTime as HoyRaw['meTime'], fallbackWeightKg: Number(settings[0]?.fallback_weight_kg ?? 75),
+    meTime: meTime.map(m => ({ day: String(m.day), start: String(m.start_at ?? m.start).slice(0, 5), label: String(m.label) })), fallbackWeightKg: Number(settings[0]?.fallback_weight_kg ?? 75),
   };
 }
 

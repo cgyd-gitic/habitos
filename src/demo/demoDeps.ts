@@ -1,4 +1,5 @@
 import type { Activity, ContextKind } from '@domain/activities.ts';
+import { DEFAULT_SETTINGS, type AjustesDeps, type Person, type Settings } from '../ajustes/AjustesScreen';
 import type { SemanaDeps, MeTime } from '../semana/SemanaScreen';
 import type { WeekPlanRow } from '../data/weekRepo';
 import { buildWeek, shiftDay } from '@domain/week.ts';
@@ -24,7 +25,7 @@ export const demoSemanaDeps: SemanaDeps = {
       contexts: w?.ctx ?? {},
     };
   },
-  async loadTemplate() { return USER_TEMPLATE; },
+  async loadTemplate() { return demoTemplate; },
   async saveWeek(weekStart, acts, ctx): Promise<WeekPlanRow> {
     const v = (store.weeks.get(weekStart)?.version ?? 0) + 1;
     store.weeks.set(weekStart, { acts, ctx, version: v });
@@ -71,4 +72,20 @@ export const demoHoySource: HoySource = {
   async acceptMove() { /* en demo no se guarda */ },
   async addWater(day, ml) { water.push({ day, ml }); },
   async markContacted(id) { contacts.push({ person_id: id, at: new Date().toISOString() }); },
+};
+
+let demoSettings: Settings | null = { ...DEFAULT_SETTINGS, sex: 'm', height_cm: 178, fallback_weight_kg: 78 };
+let demoTemplate: Record<number, Activity[]> = USER_TEMPLATE;
+let demoPersons: Person[] = [{ id: 'p1', name: 'Mamá', every_days: 5 }, { id: 'p2', name: 'Marc', every_days: 10 }];
+
+export const demoAjustesDeps: AjustesDeps = {
+  async loadSettings() { return demoSettings; },
+  async saveSettings(s) { demoSettings = s; },
+  async loadPersons() { return demoPersons; },
+  async addPerson(p) { const n = { id: crypto.randomUUID(), ...p }; demoPersons = [...demoPersons, n]; return n; },
+  async removePerson(id) { demoPersons = demoPersons.filter(p => p.id !== id); },
+  async loadTemplate() { return demoTemplate; },
+  async saveTemplate(t) { demoTemplate = t; },
+  pushState: () => 'unsupported',
+  async subscribe() { return 'unsupported'; },
 };
