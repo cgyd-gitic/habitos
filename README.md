@@ -45,8 +45,6 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
    npx supabase functions deploy ingest-health generate-week push-dispatch snooze --use-api
    ```
    (Cada función usa `supabase/functions/deno.json` como mapa de importaciones, configurado en `supabase/config.toml`.)
-   ```bash
-   ```
 7. Programa el envío de avisos: abre `supabase/cron.sql`, sustituye `<PROJECT_REF>` y `<CRON_SECRET>` y ejecútalo en el SQL Editor.
 
 ### 2. GitHub Pages
