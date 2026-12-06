@@ -68,17 +68,30 @@ const water: { day: string; ml: number; drink: string; caffeine_mg: number }[] =
 const contacts: { person_id: string; at: string }[] = [];
 const suppLogs: { supplement_id: string; day: string }[] = [];
 
+/** 56 días de Salud inventados pero verosímiles: pasos, sueño, FC en reposo, VFC y pesajes cada 2 días con subida lenta. */
+function demoHealth(day: string) {
+  return Array.from({ length: 56 }, (_, k) => {
+    const n = 55 - k; // días atrás
+    const d = shiftDay(day, -n);
+    const w = Math.sin(k * 1.7) * 0.5 + Math.cos(k * 0.9) * 0.5; // -1..1, determinista
+    return {
+      day: d,
+      steps: n === 0 ? 6480 : Math.round(9200 + w * 2600),
+      sleep_min: n === 0 ? undefined : Math.round(420 + w * 35),
+      rhr: Math.round(52 - k * 0.04 + w * 2),
+      hrv_ms: Math.round(56 + k * 0.08 + w * 6),
+      weight_kg: k % 2 === 0 ? Math.round((77.2 + k * 0.022 + w * 0.15) * 10) / 10 : undefined,
+    };
+  });
+}
+
 export const demoHoySource: HoySource = {
   async loadRaw(day) {
     const ws = weekStartOf(day);
-    const y = shiftDay(day, -1);
     const week = await demoSemanaDeps.loadWeek(ws);
     return {
       day, week, template: USER_TEMPLATE,
-      healthDays: [
-        { day: y, sleep_min: 431, hrv_ms: 58, weight_kg: 78.4 },
-        ...[1, 3, 5, 8, 10, 12].map((n, i) => ({ day: shiftDay(day, -n - 1), weight_kg: [78.3, 78.2, 78.1, 77.9, 78.0, 77.8][i] })),
-      ],
+      healthDays: demoHealth(day),
       workouts: [{ start_at: `${day}T09:12:00.000Z`, end_at: `${day}T10:05:00.000Z`, type: 'HIIT', avg_hr: 138, source: 'Polar' }],
       waterLogs: water.filter(w => w.day === day),
       persons: [{ id: 'p1', name: 'Mamá', every_days: 5 }, { id: 'p2', name: 'Marc', every_days: 10 }],

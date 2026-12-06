@@ -67,3 +67,15 @@ test('Hoy calcula la tendencia de peso con los datos de Salud', () => {
     .concat(['2026-12-03', '2026-12-05', '2026-12-07'].map(d => ({ day: d, weight_kg: 78.3 })));
   expect(composeHoyData({ ...base, healthDays: days }).weight).toMatchObject({ avgKg: 78.3, status: 'en_rango' });
 });
+
+test('Hoy prepara las series de las gráficas (pasos, FC reposo, peso semanal y entreno de hoy)', () => {
+  const d = composeHoyData({ ...base,
+    healthDays: [{ day: '2026-12-08', steps: 6500, rhr: 52 }, { day: '2026-12-07', steps: 9000, weight_kg: 78.2 }] as never,
+    workouts: [{ start_at: '2026-12-08T06:00:00.000Z', end_at: '2026-12-08T07:00:00.000Z', type: 'HIIT', avg_hr: 141 }] as never,
+  });
+  expect(d.charts?.steps).toHaveLength(7);
+  expect(d.charts?.steps.at(-1)).toEqual({ day: '2026-12-08', value: 6500 });
+  expect(d.charts?.rhr).toHaveLength(14);
+  expect(d.charts?.weeklyWeight.at(-1)).toEqual({ weekStart: '2026-12-07', kg: 78.2 });
+  expect(d.charts?.activity).toEqual({ minutes: 60, sessions: 1, avgHr: 141 });
+});

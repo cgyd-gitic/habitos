@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { Activity, ContextKind } from '@domain/activities.ts';
@@ -8,7 +8,10 @@ import type { Mismatch } from '@domain/today.ts';
 import type { HealthDailyRow } from '@domain/health.ts';
 import { DRINKS, CAFFEINE_CUTOFF, CAFFEINE_MAX_MG, hydrationMl, type Drink } from '@domain/drinks.ts';
 import type { WeightTrend } from '@domain/weightTrend.ts';
+import type { Point } from '@domain/healthSeries.ts';
+import { Activity as ActivityIcon, BellOff, Droplets, HeartPulse, Moon, Pill, Scale, Users, Watch, type LucideIcon } from 'lucide-react';
 import { chipLabel } from '../semana/DayRow';
+import { BarChart, LineChart, dayLabel, longDay } from './charts';
 import './hoy.css';
 
 export interface HoyData {
@@ -20,6 +23,12 @@ export interface HoyData {
   persons: { id: string; name: string; daysSince: number | null }[];
   meTime: { start: string; label: string }[];
   balance: { workHours: number; otherHours: number };
+  charts?: HoyCharts;
+}
+export interface HoyCharts {
+  steps: Point[]; sleep: Point[]; rhr: Point[]; hrv: Point[];
+  weeklyWeight: { weekStart: string; kg: number | null }[];
+  activity: { minutes: number; sessions: number; avgHr: number | null };
 }
 export interface HoyDeps {
   acceptMove(m: Mismatch): void | Promise<void>;
@@ -39,7 +48,22 @@ function trendText(w: WeightTrend): string {
   const pct = `${w.pctPerWeek > 0 ? '+' : ''}${w.pctPerWeek.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`;
   return `${pct} semanal · ${TREND_LABEL[w.status]}`;
 }
+function T({ icon: I, children }: { icon: LucideIcon; children: ReactNode }) {
+  return <div className="t"><I size={15} strokeWidth={2} aria-hidden="true" />{children}</div>;
+}
+const kg1 = (v: number) => v.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const thousands = (v: number) => Math.round(v).toLocaleString('es-ES');
+const daySeries = (pts: Point[], tick = 'EEEEE') => ({ points: pts.map(p => ({ label: p.day, value: p.value })), ticks: pts.map(p => dayLabel(p.day, tick).toLowerCase().replace(/^./, ch => tick === 'EEEEE' ? ch.toUpperCase() : ch)), names: pts.map(p => longDay(p.day)) });
+const lastIdx = (pts: Point[]) => { for (let i = pts.length - 1; i >= 0; i--) if (pts[i].value !== null) return i; return undefined; };
+const has = (pts: { value?: number | null; kg?: number | null }[]) => pts.some(p => (p.value ?? p.kg) != null);
+function weekDelta(ws: { kg: number | null }[]): string | null {
+  const v = ws.map(w => w.kg).filter((k): k is number => k !== null);
+  if (v.length < 2) return null;
+  const d = Math.round((v[v.length - 1] - v[v.length - 2]) * 10) / 10;
+  return `${d > 0 ? '+' : ''}${kg1(d)} kg vs semana anterior`;
+}
 const liters = (ml: number) => `${(ml / 1000).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} L`;
+const avg = (pts: Point[]) => { const v = pts.map(p => p.value).filter((x): x is number => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
 const hm = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, '0')}`;
 
 export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
@@ -67,6 +91,7 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
   };
   const pending = data.mismatches.map((m, i) => ({ m, i })).filter(x => !dismissed.includes(x.i));
   const persons = data.persons.filter(p => !contacted.includes(p.id));
+  const c = data.charts;
 
   return (
     <main className="screen">
@@ -81,7 +106,7 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
 
       {inSurgery && deps.snooze && (
         <div className="card">
-          <div className="t">Avisos de cirugía</div>
+          <T icon={BellOff}>Avisos de cirugía</T>
           {snoozedUntil
             ? <p className="mm-text" role="status">Agua y comida en silencio hasta las {snoozedUntil}.</p>
             : <button type="button" className="btn ghost" onClick={async () => {
@@ -97,7 +122,7 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
 
       {pending.map(({ m, i }) => (
         <div key={i} className="card mismatch">
-          <div className="t">Detectado en Salud</div>
+          <T icon={Watch}>Detectado en Salud</T>
           <p className="mm-text">
             {m.kind === 'moved'
               ? <>Entreno detectado {fmtTime(m.workout.start_at)}{m.workout.avg_hr ? ` · FC media ${m.workout.avg_hr}` : ''}. El plan decía {m.from}. ¿Lo muevo?</>
@@ -113,7 +138,7 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
       ))}
 
       <div className="card dark">
-        <div className="t">Agua</div>
+        <T icon={Droplets}>Agua</T>
         <div className="water-row">
           <div className="big">{liters(water)} <span className="of">de {liters(data.targetMl)}</span></div>
           <button type="button" className="chip add" onClick={() => drink(DRINKS[0])}>+250 ml</button>
@@ -133,20 +158,48 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
         {drinkHint && <p className="drink-hint" role="status">{drinkHint}</p>}
       </div>
 
+      {c && (
+        <div className="card">
+          <T icon={ActivityIcon}>Actividad de hoy</T>
+          {c.activity.sessions > 0
+            ? <><div className="big">{c.activity.minutes} min</div>
+                <p className="muted" style={{ marginTop: 2 }}>{c.activity.sessions === 1 ? '1 sesión' : `${c.activity.sessions} sesiones`}{c.activity.avgHr ? ` · FC media ${c.activity.avgHr} ppm` : ''}</p></>
+            : <div className="muted">Aún sin entreno registrado en Salud.</div>}
+          {has(c.steps) && (
+            <>
+              <div className="chart-head"><b>Pasos, últimos 7 días</b><span className="muted">media {thousands(avg(c.steps))}</span></div>
+              <BarChart title="Pasos, últimos 7 días" format={thousands} highlight={c.steps.length - 1} {...daySeries(c.steps)} />
+            </>
+          )}
+        </div>
+      )}
+
       <div className="grid2">
         <div className="card">
-          <div className="t">Sueño</div>
+          <T icon={Moon}>Sueño</T>
           {data.health?.sleep_min ? <div className="big">{hm(data.health.sleep_min)}</div> : <div className="muted">Sin datos de anoche</div>}
         </div>
         <div className="card">
-          <div className="t">VFC</div>
+          <T icon={HeartPulse}>VFC</T>
           {data.health?.hrv_ms ? <div className="big">{Math.round(data.health.hrv_ms)} <span className="muted">ms</span></div> : <div className="muted">—</div>}
         </div>
       </div>
 
+      {c && (has(c.sleep) || has(c.rhr) || has(c.hrv)) && (
+        <div className="card">
+          <T icon={HeartPulse}>Recuperación</T>
+          {has(c.sleep) && <><div className="chart-head"><b>Sueño, últimos 7 días</b><span className="muted">media {hm(avg(c.sleep))}</span></div>
+            <BarChart title="Sueño, últimos 7 días" format={hm} highlight={lastIdx(c.sleep)} {...daySeries(c.sleep)} /></>}
+          {has(c.rhr) && <><div className="chart-head"><b>FC en reposo, 14 días</b><span className="muted">más baja, mejor</span></div>
+            <LineChart title="FC en reposo, 14 días" format={v => `${Math.round(v)} ppm`} {...daySeries(c.rhr, 'd MMM')} /></>}
+          {has(c.hrv) && <><div className="chart-head"><b>VFC, 14 días</b><span className="muted">más alta, mejor</span></div>
+            <LineChart title="VFC, 14 días" format={v => `${Math.round(v)} ms`} {...daySeries(c.hrv, 'd MMM')} /></>}
+        </div>
+      )}
+
       {data.supplements.length > 0 && (
         <div className="card">
-          <div className="t">Suplementos</div>
+          <T icon={Pill}>Suplementos</T>
           {data.supplements.map(x => (
             <div className="line" key={x.id}>
               <span><span className="muted supp-time">{x.time}</span> {x.label}</span>
@@ -159,16 +212,25 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
         </div>
       )}
 
-      {data.weight && (
+      {(data.weight || (c && has(c.weeklyWeight))) && (
         <div className="card">
-          <div className="t">Peso · media 7 días</div>
-          <div className="big">{data.weight.avgKg.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg</div>
-          <p className="muted" style={{ marginTop: 4 }}>{trendText(data.weight)}</p>
+          <T icon={Scale}>Peso · media 7 días</T>
+          {data.weight && <div className="big">{kg1(data.weight.avgKg)} kg</div>}
+          {data.weight && <p className="muted" style={{ marginTop: 4 }}>{trendText(data.weight)}</p>}
+          {c && has(c.weeklyWeight) && (
+            <>
+              <div className="chart-head"><b>Peso medio por semana</b>{weekDelta(c.weeklyWeight) && <span className="muted">{weekDelta(c.weeklyWeight)}</span>}</div>
+              <LineChart title="Peso medio por semana" format={v => `${kg1(v)} kg`}
+                points={c.weeklyWeight.map(w => ({ label: w.weekStart, value: w.kg }))}
+                ticks={c.weeklyWeight.map(w => dayLabel(w.weekStart, 'd MMM').toLowerCase())}
+                names={c.weeklyWeight.map(w => `Semana del ${longDay(w.weekStart)}`)} />
+            </>
+          )}
         </div>
       )}
 
       <div className="card">
-        <div className="t">Presente</div>
+        <T icon={Users}>Presente</T>
         {persons.map(p => (
           <div key={p.id} className="line">
             <span>{p.name}</span>

@@ -1,0 +1,15 @@
+.chart { position: relative; margin-top: 6px; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.chart .axis { stroke: #c9cdc1; stroke-width: 1; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .cross { stroke: #9aa08f; stroke-width: 1; }
+.chart .xlab, .chart .ylab { font-size: 10px; fill: var(--muted); font-family: inherit; }
+.chart .dlab { font-size: 11px; font-weight: 700; fill: var(--ink); font-family: inherit; }
+.chart-tip { position: absolute; transform: translateX(-50%); background: var(--ink); color: #fff; font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 8px; white-space: nowrap; pointer-events: none; }
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 12px; }
+.chart-head:first-of-type { margin-top: 2px; }
+.chart-head b { font-size: 13px; font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.card .t { display: flex; align-items: center; gap: 6px; }
+.card .t svg { flex: none; color: var(--acc); }
+.card.dark .t svg { color: var(--on-dark); }

@@ -14,3 +14,9 @@ test('Entreno muestra Próximamente en fase 1', async () => {
   await userEvent.click(screen.getByRole('link', { name: 'Entreno' }));
   expect(screen.getByText('Próximamente')).toBeInTheDocument();
 });
+
+test('cada pestaña lleva su icono', () => {
+  render(<App />);
+  for (const name of ['Hoy', 'Semana', 'Entreno', 'Cuerpo', 'Despensa'])
+    expect(screen.getByRole('link', { name }).querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+});

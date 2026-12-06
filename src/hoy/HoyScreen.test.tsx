@@ -98,3 +98,27 @@ test('tendencia de peso en Hoy', () => {
   expect(screen.getByText('78,3 kg')).toBeVisible();
   expect(screen.getByText(/\+0,38 % semanal · en rango/)).toBeVisible();
 });
+
+const CHARTS = {
+  steps: Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-0${i + 2}`, value: i === 6 ? 6500 : 9000 })),
+  sleep: Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-0${i + 2}`, value: 420 })),
+  rhr: Array.from({ length: 14 }, (_, i) => ({ day: `d${i}`, value: 50 + (i % 3) })),
+  hrv: Array.from({ length: 14 }, (_, i) => ({ day: `d${i}`, value: i % 4 ? 55 : null })),
+  weeklyWeight: [{ weekStart: '2026-11-23', kg: 78 }, { weekStart: '2026-11-30', kg: 78.3 }, { weekStart: '2026-12-07', kg: 78.5 }],
+  activity: { minutes: 53, sessions: 1, avgHr: 138 },
+};
+
+test('muestra la actividad de hoy y las gráficas con tabla accesible', () => {
+  renderHoy({ charts: CHARTS });
+  expect(screen.getByText('53 min')).toBeVisible();
+  expect(screen.getByText(/FC media 138/)).toBeVisible();
+  expect(screen.getByRole('img', { name: /Pasos, últimos 7 días/ })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: /Peso medio por semana/ })).toBeInTheDocument();
+  expect(screen.getByRole('table', { name: /Peso medio por semana/ })).toHaveTextContent('78,5');
+  expect(screen.getByText(/\+0,2 kg vs semana anterior/)).toBeVisible();
+});
+
+test('las tarjetas principales llevan icono decorativo', () => {
+  const { container } = (renderHoy(), { container: document.body });
+  expect(container.querySelectorAll('.t svg[aria-hidden="true"]').length).toBeGreaterThanOrEqual(4);
+});

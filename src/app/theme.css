@@ -28,7 +28,6 @@ button { font: inherit; color: inherit; }
 .line:last-child { border: 0; }
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: flex; justify-content: space-around; align-items: center; background: #fff; border-top: 1px solid var(--line); z-index: 10; }
 .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); text-decoration: none; min-width: 56px; }
-.tabbar a i { width: 20px; height: 20px; border-radius: 6px; display: block; background: #d9ddd2; }
 .tabbar a[aria-current='page'] { color: var(--ink); font-weight: 700; }
-.tabbar a[aria-current='page'] i { background: var(--acc); }
+.tabbar a[aria-current='page'] svg { color: var(--acc); }
 .placeholder { display: grid; place-items: center; min-height: 50vh; color: var(--muted); font-size: 15px; }
