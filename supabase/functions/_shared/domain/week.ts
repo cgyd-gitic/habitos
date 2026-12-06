@@ -35,7 +35,7 @@ export function expandCongress(startDay: string, endDay: string, equipment: Equi
 }
 
 /** Convierte cabeceras de bloque (cirugía) en una actividad por día; los congresos ya vienen por día. */
-function blockDays(blocks: Activity[]): Activity[] {
+export function expandBlocks(blocks: Activity[]): Activity[] {
   return blocks.flatMap(b => {
     if (b.kind !== 'cirugia') return [b];
     const follow = typeof b.details.followUpDays === 'number' ? b.details.followUpDays : SURGERY.defaultFollowUp;
@@ -78,7 +78,7 @@ export function buildWeek(
         return { ...t, id: `${t.id}@${day}`, day, start: t.start ?? d.start, end: t.end ?? d.end };
       }),
   );
-  const bd = blockDays(blocks).filter(b => inWeek.has(b.day));
+  const bd = expandBlocks(blocks).filter(b => inWeek.has(b.day));
   return applyBlocks(base, bd);
 }
 
