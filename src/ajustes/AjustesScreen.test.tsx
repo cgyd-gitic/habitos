@@ -140,3 +140,14 @@ test('quitar un suplemento', async () => {
   expect(remove).toHaveBeenCalledWith('s9');
   expect(screen.queryByText('Magnesio · 300 mg')).toBeNull();
 });
+
+test('con Supabase aparece la tarjeta de contraseña', async () => {
+  renderAjustes({ setPassword: vi.fn(async () => {}) });
+  expect(await screen.findByRole('button', { name: 'Guardar contraseña' })).toBeInTheDocument();
+});
+
+test('sin Supabase (demo) no hay tarjeta de contraseña', async () => {
+  renderAjustes();
+  await screen.findByText('Ajustes');
+  expect(screen.queryByRole('button', { name: 'Guardar contraseña' })).toBeNull();
+});

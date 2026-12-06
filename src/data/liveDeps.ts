@@ -137,6 +137,10 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
     ajustes: {
       ...ajustesRepo(db), pushState, subscribe,
       async regenerate() { await gen(weekStartOf(format(new Date(), 'yyyy-MM-dd'))); },
+      async setPassword(pw) {
+        const { error } = await getSupabase().auth.updateUser({ password: pw });
+        if (error) throw new Error(error.message);
+      },
     },
   };
 }

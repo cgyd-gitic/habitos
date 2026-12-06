@@ -1,13 +1,17 @@
 project_id = "habitos"
 
 [functions.ingest-health]
+import_map = "./functions/deno.json"
 verify_jwt = false
 
 [functions.push-dispatch]
+import_map = "./functions/deno.json"
 verify_jwt = false
 
 [functions.snooze]
+import_map = "./functions/deno.json"
 verify_jwt = false
 
 [functions.generate-week]
+import_map = "./functions/deno.json"
 verify_jwt = true

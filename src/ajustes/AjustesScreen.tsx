@@ -4,6 +4,7 @@ import type { PushState } from '../push/subscribe';
 import { InstallHint } from '../push/InstallHint';
 import { TemplateEditor, type Template } from './TemplateEditor';
 import { SupplementsCard, type NewSupplement } from './SupplementsCard';
+import { PasswordCard } from './PasswordCard';
 import type { Supplement } from '@domain/supplements.ts';
 import './ajustes.css';
 
@@ -39,6 +40,8 @@ export interface AjustesDeps {
   loadSupplements(): Promise<Supplement[]>;
   addSupplement(s: NewSupplement): Promise<Supplement>;
   removeSupplement(id: string): Promise<void>;
+  /** Solo con Supabase: poner o cambiar la contraseña de acceso. */
+  setPassword?(pw: string): Promise<void>;
 }
 
 export const NOTIF_LABELS: { kind: NotifKind; label: string }[] = [
@@ -240,6 +243,7 @@ export function AjustesScreen({ deps }: { deps: AjustesDeps }) {
         {tplStatus && <p className="muted" role="status" style={{ marginTop: 6 }}>{tplStatus}</p>}
       </Section>
 
+      {deps.setPassword && <div style={{ marginTop: 18 }}><PasswordCard setPassword={deps.setPassword} /></div>}
       <div style={{ marginTop: 18 }}><AtajoCard /></div>
     </main>
   );

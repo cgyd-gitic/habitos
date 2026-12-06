@@ -1,6 +1,6 @@
 {
   "imports": {
-    "zod": "npm:zod@3",
+    "zod": "npm:zod@4",
     "date-fns": "npm:date-fns@4",
     "date-fns-tz": "npm:date-fns-tz@3",
     "web-push": "npm:web-push@3",

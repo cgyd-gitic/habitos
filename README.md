@@ -44,6 +44,9 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
    ```bash
    npx supabase functions deploy ingest-health generate-week push-dispatch snooze --use-api
    ```
+   (Cada función usa `supabase/functions/deno.json` como mapa de importaciones, configurado en `supabase/config.toml`.)
+   ```bash
+   ```
 7. Programa el envío de avisos: abre `supabase/cron.sql`, sustituye `<PROJECT_REF>` y `<CRON_SECRET>` y ejecútalo en el SQL Editor.
 
 ### 2. GitHub Pages
@@ -52,12 +55,13 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 2. **Settings → Pages → Source: GitHub Actions.**
 3. Cada `push` a `main` ejecuta los tests y publica en `https://<usuario>.github.io/habitos/`.
 4. En Supabase → **Auth → URL Configuration** pon esa URL como *Site URL* y como *Redirect URL*.
-5. En Supabase → **Auth → Email Templates → Magic Link**, añade el código al correo, por ejemplo `<p>Tu código: <b>{{ .Token }}</b></p>`. En el iPhone la app instalada no comparte sesión con Safari, así que se entra con ese código.
+5. Acceso: la primera vez entra en el ordenador con **Enviarme un enlace** y pon una contraseña en **Ajustes → Contraseña**. En el iPhone la app instalada no comparte sesión con Safari, así que allí se entra con email y contraseña. (Supabase solo deja añadir el código de 6 dígitos al correo si configuras tu propio SMTP.)
+6. Cuando ya hayas entrado, en **Auth → Sign In / Providers** desactiva *Allow new users to sign up*: así nadie más puede crearse cuenta.
 
 ### 3. iPhone
 
 1. Abre la URL en Safari, **Compartir → Añadir a pantalla de inicio**, y abre la app desde el icono.
-2. Escribe tu email, pulsa **Enviar enlace** y escribe en la app el **código de 6 dígitos** del correo (no abras el enlace en el iPhone: se abriría en Safari).
+2. Entra con tu **email y contraseña** (la que pusiste en Ajustes desde el ordenador).
 3. Completa el primer uso (perfil, semana tipo, avisos, Salud) y permite las notificaciones.
 4. Si algún día dejan de llegar avisos, abre la app: vuelve a registrar el dispositivo sola.
 5. Crea el Atajo de Salud siguiendo [docs/atajo-salud.md](docs/atajo-salud.md) con tu `HEALTH_INGEST_TOKEN`; ejecútalo y comprueba que Hoy muestra el sueño.
