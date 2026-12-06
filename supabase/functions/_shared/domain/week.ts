@@ -93,3 +93,13 @@ export function classifyDay(day: string, acts: Activity[], ctx?: ContextKind): D
   if (today.some(x => x.kind === 'trabajo')) return 'trabajo';
   return 'libre';
 }
+
+/** Actividades efectivas de una semana: las guardadas (o la plantilla si no hay plan), sin Trabajo en festivos y con los bloques aplicados. */
+export function composeWeekActs(
+  weekStart: string, own: Activity[] | null, template: Record<number, Activity[]>, blocks: Activity[], contexts: Record<string, ContextKind>,
+): Activity[] {
+  const weekEnd = shiftDay(weekStart, 6);
+  const base = (own ?? buildWeek(weekStart, template, [], {})).filter(a => !(contexts[a.day] && a.kind === 'trabajo'));
+  const bd = expandBlocks(blocks).filter(b => b.day >= weekStart && b.day <= weekEnd);
+  return applyBlocks(base, bd);
+}

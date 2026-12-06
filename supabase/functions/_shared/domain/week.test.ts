@@ -63,3 +63,15 @@ test('buildWeek rellena fechas y horas por defecto de la plantilla', () => {
   expect(cf).toMatchObject({ start: '07:00', end: '08:00' });
   expect(new Set(w.map(x => x.id)).size).toBe(w.length);
 });
+
+import { composeWeekActs } from './week.ts';
+test('composeWeekActs: sin plan usa plantilla, aplica bloques y quita Trabajo en festivo', () => {
+  const acts = composeWeekActs('2026-12-07', null, TEMPLATE, [surgeryBlock('2026-12-09', 6)], { '2026-12-07': 'festivo' });
+  expect(acts.some(x => x.day === '2026-12-07' && x.kind === 'trabajo')).toBe(false);
+  expect(acts.some(x => x.day === '2026-12-11' && x.kind === 'trabajo')).toBe(false);
+  expect(acts.some(x => x.day === '2026-12-07' && x.kind === 'crossfit')).toBe(true);
+});
+test('composeWeekActs: con plan usa sus actividades', () => {
+  const own = [a('fuerza', { day: '2026-12-08', start: '19:00', end: '19:50' })];
+  expect(composeWeekActs('2026-12-07', own, TEMPLATE, [], {}).map(x => x.kind)).toEqual(['fuerza']);
+});

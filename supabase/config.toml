@@ -1,0 +1,13 @@
+project_id = "habitos"
+
+[functions.ingest-health]
+verify_jwt = false
+
+[functions.push-dispatch]
+verify_jwt = false
+
+[functions.snooze]
+verify_jwt = false
+
+[functions.generate-week]
+verify_jwt = true

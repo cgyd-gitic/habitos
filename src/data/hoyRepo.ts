@@ -1,6 +1,6 @@
 import { format, startOfWeek, parseISO } from 'date-fns';
 import type { Activity } from '@domain/activities.ts';
-import { applyBlocks, buildWeek, classifyDay, expandBlocks, shiftDay } from '@domain/week.ts';
+import { buildWeek, classifyDay, composeWeekActs, shiftDay } from '@domain/week.ts';
 import { trainingMinutes, waterTargetMl } from '@domain/notifications.ts';
 import { detectMismatches, personsDue, weeklyBalance } from '@domain/today.ts';
 import type { HealthDailyRow, HealthWorkoutRow } from '@domain/health.ts';
@@ -18,11 +18,8 @@ export interface HoyRaw {
 
 export const weekStartOf = (day: string) => format(startOfWeek(parseISO(day), { weekStartsOn: 1 }), 'yyyy-MM-dd');
 
-export function weekActs(weekStart: string, w: LoadedWeek, template: Record<number, Activity[]>): Activity[] {
-  const own = w.plan ? w.activities : buildWeek(weekStart, template, [], {});
-  const bd = expandBlocks(w.blocks).filter(b => b.day >= weekStart && b.day <= shiftDay(weekStart, 6));
-  return applyBlocks(own.filter(a => !(w.contexts[a.day] && a.kind === 'trabajo')), bd);
-}
+export const weekActs = (weekStart: string, w: LoadedWeek, template: Record<number, Activity[]>): Activity[] =>
+  composeWeekActs(weekStart, w.plan ? w.activities : null, template, w.blocks, w.contexts);
 
 export function composeHoyData(r: HoyRaw): HoyData {
   const ws = weekStartOf(r.day);
