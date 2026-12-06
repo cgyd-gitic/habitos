@@ -1,6 +1,8 @@
 import { format, startOfWeek, parseISO } from 'date-fns';
 import type { Activity } from '@domain/activities.ts';
 import { DRINKS, drinkById, hydrationMl } from '@domain/drinks.ts';
+import { supplementsForDay, type Supplement } from '@domain/supplements.ts';
+import { weightTrend } from '@domain/weightTrend.ts';
 import { buildWeek, classifyDay, composeWeekActs, ownBlocksOf, shiftDay } from '@domain/week.ts';
 import { trainingMinutes, waterTargetMl } from '@domain/notifications.ts';
 import { detectMismatches, personsDue, weeklyBalance } from '@domain/today.ts';
@@ -15,6 +17,8 @@ export interface HoyRaw {
   healthDays: HealthDailyRow[]; workouts: HealthWorkoutRow[]; waterLogs: { day: string; ml: number; drink?: string; caffeine_mg?: number }[];
   persons: { id: string; name: string; every_days: number }[]; contacts: { person_id: string; at: string }[];
   meTime: { day: string; start: string; label: string }[]; fallbackWeightKg: number;
+  supplements?: Supplement[]; supplementLogs?: { supplement_id: string; day: string }[];
+  wake?: string; disconnect?: string;
 }
 
 export const weekStartOf = (day: string) => format(startOfWeek(parseISO(day), { weekStartsOn: 1 }), 'yyyy-MM-dd');
@@ -40,13 +44,15 @@ export function composeHoyData(r: HoyRaw): HoyData {
     health: sleepRow || hrvRow ? { sleep_min: sleepRow?.sleep_min, hrv_ms: hrvRow?.hrv_ms } : null,
     persons: personsDue(r.persons, r.contacts, r.day),
     meTime: r.meTime.filter(m => m.day === r.day).map(m => ({ start: m.start.slice(0, 5), label: m.label })),
+    supplements: supplementsForDay(r.supplements ?? [], today, r.wake ?? '06:15', r.disconnect ?? '22:00', r.supplementLogs ?? [], r.day),
+    weight: weightTrend(r.healthDays, r.day),
     balance: weeklyBalance(acts, r.workouts.filter(w => w.start_at.slice(0, 10) >= ws), r.meTime.filter(m => m.day >= ws)),
   };
 }
 
 export async function loadHoyRaw(day: string, db: DbPort = supabaseDb): Promise<HoyRaw> {
   const ws = weekStartOf(day);
-  const [week, template, healthDays, workouts, waterLogs, persons, contacts, meTime, settings] = await Promise.all([
+  const [week, template, healthDays, workouts, waterLogs, persons, contacts, meTime, settings, supplements, supplementLogs] = await Promise.all([
     loadWeek(ws, db), loadTemplate(db),
     db.select('health_daily', { gte: { day: shiftDay(day, -60) } }),
     db.select('health_workout', { gte: { start_at: `${ws}T00:00:00Z` } }),
@@ -54,11 +60,17 @@ export async function loadHoyRaw(day: string, db: DbPort = supabaseDb): Promise<
     db.select('person'), db.select('contact_log'),
     db.select('me_time', { gte: { day: ws }, lte: { day: shiftDay(ws, 6) } }),
     db.select('settings'),
+    db.select('supplement'),
+    db.select('supplement_log', { eq: { day } }),
   ]);
   return {
     day, week, template, healthDays: healthDays as unknown as HealthDailyRow[], workouts: workouts as unknown as HealthWorkoutRow[],
     waterLogs: waterLogs as HoyRaw['waterLogs'], persons: persons as HoyRaw['persons'], contacts: contacts as HoyRaw['contacts'],
     meTime: meTime.map(m => ({ day: String(m.day), start: String(m.start_at ?? m.start).slice(0, 5), label: String(m.label) })), fallbackWeightKg: Number(settings[0]?.fallback_weight_kg ?? 75),
+    supplements: supplements as unknown as Supplement[],
+    supplementLogs: supplementLogs as unknown as { supplement_id: string; day: string }[],
+    wake: typeof settings[0]?.wake_time === 'string' ? String(settings[0].wake_time).slice(0, 5) : undefined,
+    disconnect: typeof settings[0]?.disconnect_time === 'string' ? String(settings[0].disconnect_time).slice(0, 5) : undefined,
   };
 }
 
@@ -80,5 +92,12 @@ export async function addDrink(day: string, drinkId: string, send: (op: Paramete
   const d = drinkById(drinkId) ?? DRINKS[0];
   const clientId = crypto.randomUUID();
   await enqueue({ table: 'water_log', clientId, row: { day, ml: d.ml, drink: d.id, caffeine_mg: d.caffeineMg, logged_at: new Date().toISOString(), client_id: clientId } });
+  if (navigator.onLine) await flush(send);
+}
+
+/** Marca un suplemento como tomado hoy (cola sin conexión, idempotente por client_id). */
+export async function addSupplementTaken(day: string, supplementId: string, send: (op: Parameters<typeof enqueue>[0]) => Promise<void>) {
+  const clientId = crypto.randomUUID();
+  await enqueue({ table: 'supplement_log', clientId, row: { supplement_id: supplementId, day, taken_at: new Date().toISOString(), client_id: clientId } });
   if (navigator.onLine) await flush(send);
 }

@@ -8,6 +8,7 @@ export interface HoySource {
   loadRaw(day: string): Promise<HoyRaw>;
   acceptMove(raw: HoyRaw, m: Mismatch): Promise<void>;
   addDrink(day: string, drinkId: string): Promise<void>;
+  markSupplement(day: string, supplementId: string): Promise<void>;
   markContacted(personId: string): Promise<void>;
   snooze?(): Promise<void>;
 }
@@ -29,6 +30,7 @@ export function HoyContainer({ source, day = format(new Date(), 'yyyy-MM-dd') }:
     <HoyScreen key={raw.day + raw.waterLogs.length} data={composeHoyData(raw)} deps={{
       acceptMove: async m => { await source.acceptMove(raw, m); await reload(); },
       enqueueDrink: id => source.addDrink(day, id),
+      markSupplement: id => source.markSupplement(day, id),
       markContacted: id => source.markContacted(id),
       snooze: source.snooze ? () => source.snooze!() : undefined,
     }} />

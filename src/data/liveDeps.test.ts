@@ -66,3 +66,14 @@ test('aceptar un movimiento en Hoy vuelve a generar los avisos de esa semana', a
   await deps.hoy.acceptMove(raw, { kind: 'unplanned', workout: { start_at: '2026-12-09T17:00:00Z', end_at: '2026-12-09T18:00:00Z', type: 'HIIT' } } as never);
   expect(gen).toHaveBeenCalledWith('2026-12-07');
 });
+
+test('el repaso carga la semana y sus datos de Salud', async () => {
+  const { reviewRepo } = await import('./liveDeps');
+  const db = fakeDb({
+    health_daily: [{ day: '2026-11-30', sleep_min: 400 }, { day: '2026-12-01', sleep_min: 420, weight_kg: 78 }],
+    contact_log: [{ person_id: 'p1', at: '2026-12-02T18:00:00Z' }],
+    me_time: [{ day: '2026-12-03', start_at: '19:00:00', label: 'Leer' }],
+  });
+  const r = await reviewRepo(db).loadReview('2026-11-30');
+  expect(r).toMatchObject({ sleepAvgMin: 410, personsContacted: 1, meTimeCount: 1 });
+});

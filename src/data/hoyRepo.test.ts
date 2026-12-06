@@ -6,6 +6,7 @@ const base = {
   day: '2026-12-08', week: { plan: null, activities: [], blocks: [], contexts: {} }, template: tpl,
   healthDays: [] as { day: string; sleep_min?: number; weight_kg?: number }[], workouts: [], waterLogs: [] as { day: string; ml: number }[],
   persons: [], contacts: [], meTime: [], fallbackWeightKg: 75,
+  supplements: [] as import('@domain/supplements.ts').Supplement[], supplementLogs: [] as { supplement_id: string; day: string }[],
 };
 
 test('sin plan guardado usa la plantilla', () => {
@@ -51,4 +52,18 @@ test('bebidas: las que tienen alcohol no hidratan y la cafeína se suma', () => 
   ] });
   expect(d.waterMl).toBe(500);
   expect(d.caffeineMg).toBe(80);
+});
+
+test('suplementos de hoy con su hora y si ya se tomaron', () => {
+  const d = composeHoyData({ ...base,
+    supplements: [{ id: 's1', name: 'Creatina', dose: '5 g', moment: 'post_entreno', active: true }],
+    supplementLogs: [{ supplement_id: 's1', day: '2026-12-08' }],
+  });
+  expect(d.supplements).toEqual([{ id: 's1', label: 'Creatina 5 g', time: '08:15', taken: true }]); // CrossFit 07:00–08:00 de la plantilla
+});
+
+test('Hoy calcula la tendencia de peso con los datos de Salud', () => {
+  const days = ['2026-11-25', '2026-11-27', '2026-11-29'].map(d => ({ day: d, weight_kg: 78 }))
+    .concat(['2026-12-03', '2026-12-05', '2026-12-07'].map(d => ({ day: d, weight_kg: 78.3 })));
+  expect(composeHoyData({ ...base, healthDays: days }).weight).toMatchObject({ avgKg: 78.3, status: 'en_rango' });
 });

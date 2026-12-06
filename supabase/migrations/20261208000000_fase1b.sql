@@ -58,3 +58,17 @@ create table public.supplement (
 );
 alter table public.supplement enable row level security;
 create policy owner_all on public.supplement for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Suplementos tomados (cola sin conexión: idempotente por client_id).
+create table public.supplement_log (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  supplement_id uuid not null references public.supplement on delete cascade,
+  day date not null,
+  taken_at timestamptz not null default now(),
+  client_id text not null unique,
+  created_at timestamptz not null default now()
+);
+create index supplement_log_user_day on public.supplement_log (user_id, day);
+alter table public.supplement_log enable row level security;
+create policy owner_all on public.supplement_log for all using (user_id = auth.uid()) with check (user_id = auth.uid());

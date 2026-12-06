@@ -4,7 +4,9 @@ import type { Supplement } from '@domain/supplements.ts';
 import { supabaseDb, type DbPort, type Row } from './db';
 import { enqueue, flush, type QueuedOp } from './offlineQueue';
 import { loadWeek, saveWeek, loadTemplate, saveTemplate, generateWeek } from './weekRepo';
-import { loadHoyRaw, acceptMove, addDrink, weekStartOf } from './hoyRepo';
+import { loadHoyRaw, acceptMove, addDrink, addSupplementTaken, weekActs, weekStartOf } from './hoyRepo';
+import { weeklyReview, type WeeklyReview } from '@domain/weeklyReview.ts';
+import { weightTrend } from '@domain/weightTrend.ts';
 import { format } from 'date-fns';
 import type { SemanaDeps, MeTime } from '../semana/SemanaScreen';
 import type { HoySource } from '../hoy/HoyContainer';
@@ -14,7 +16,7 @@ import { getSupabase } from './supabase';
 
 /** Envía una operación de la cola sin conexión. */
 export async function sendOp(op: QueuedOp, db: DbPort = supabaseDb): Promise<void> {
-  if (op.table === 'water_log') await db.upsert('water_log', op.row, 'client_id');
+  if (op.table === 'water_log' || op.table === 'supplement_log') await db.upsert(op.table, op.row, 'client_id');
   else await db.insert(op.table, [op.row]);
 }
 
@@ -48,6 +50,35 @@ export const ajustesRepo = (db: DbPort = supabaseDb): Omit<AjustesDeps, 'pushSta
   saveTemplate: (t: Record<number, Activity[]>) => saveTemplate(t, db),
 });
 
+export const reviewRepo = (db: DbPort = supabaseDb) => ({
+  async loadReview(weekStart: string): Promise<WeeklyReview> {
+    const weekEnd = shiftDay(weekStart, 6);
+    const [week, template, healthDays, workouts, contacts, meTime, supplements, supplementLogs, settings] = await Promise.all([
+      loadWeek(weekStart, db), loadTemplate(db),
+      db.select('health_daily', { gte: { day: shiftDay(weekStart, -7) }, lte: { day: weekEnd } }),
+      db.select('health_workout', { gte: { start_at: `${shiftDay(weekStart, -1)}T00:00:00Z` }, lte: { start_at: `${shiftDay(weekEnd, 1)}T23:59:59Z` } }),
+      db.select('contact_log', { gte: { at: `${shiftDay(weekStart, -1)}T00:00:00Z` } }),
+      db.select('me_time', { gte: { day: weekStart }, lte: { day: weekEnd } }),
+      db.select('supplement'),
+      db.select('supplement_log', { gte: { day: weekStart }, lte: { day: weekEnd } }),
+      db.select('settings'),
+    ]);
+    const st = settings[0] ?? {};
+    return weeklyReview({
+      weekStart, acts: weekActs(weekStart, week, template),
+      wake: typeof st.wake_time === 'string' ? st.wake_time.slice(0, 5) : '06:15',
+      disconnect: typeof st.disconnect_time === 'string' ? st.disconnect_time.slice(0, 5) : '22:00',
+      healthDays: healthDays as { day: string; sleep_min?: number }[],
+      workouts: workouts as { start_at: string; end_at: string; type: string }[],
+      contacts: contacts as { person_id: string; at: string }[],
+      meTime: meTime.map(m => ({ day: String(m.day) })),
+      supplements: supplements as unknown as Supplement[],
+      supplementLogs: supplementLogs as unknown as { supplement_id: string; day: string }[],
+      weight: weightTrend(healthDays as { day: string; weight_kg?: number }[], weekEnd),
+    });
+  },
+});
+
 export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Promise<{ count: number }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; ajustes: AjustesDeps; send: (op: QueuedOp) => Promise<void> } {
   const send = (op: QueuedOp) => sendOp(op, db);
   return {
@@ -58,11 +89,13 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
       saveWeek: (ws, acts, ctx) => saveWeek(ws, acts, ctx, db),
       generateWeek: gen,
       ...meTimeRepo(db),
+      ...reviewRepo(db),
     },
     hoy: {
       loadRaw: day => loadHoyRaw(day, db),
       async acceptMove(raw, m) { await acceptMove(raw, m, db); await gen(weekStartOf(raw.day)); },
       addDrink: (day, id) => addDrink(day, id, send),
+      markSupplement: (day, id) => addSupplementTaken(day, id, send),
       async markContacted(personId) {
         const clientId = crypto.randomUUID();
         await enqueue({ table: 'contact_log', clientId, row: { person_id: personId, at: new Date().toISOString() } });

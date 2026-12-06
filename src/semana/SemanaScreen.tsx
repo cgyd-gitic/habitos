@@ -7,6 +7,8 @@ import { ACTIVITY_DEFAULTS, newId } from '@domain/activities.ts';
 import { applyBlocks, expandBlocks, expandCongress, buildWeek, ownBlocksOf, shiftDay, SURGERY } from '@domain/week.ts';
 import type { LoadedWeek, WeekPlanRow } from '../data/weekRepo';
 import { DayRow } from './DayRow';
+import { ReviewCard } from './ReviewCard';
+import type { WeeklyReview } from '@domain/weeklyReview.ts';
 import { Tray, TRAY } from './Tray';
 import { ActivitySheet, CongressSheet, MeTimeSheet, SimpleSheet, SurgerySheet } from './DetailSheet';
 import './semana.css';
@@ -20,6 +22,8 @@ export interface SemanaDeps {
   generateWeek(weekStart: string): Promise<{ count: number }>;
   loadMeTime?(weekStart: string): Promise<MeTime[]>;
   saveMeTime?(weekStart: string, items: MeTime[]): Promise<void>;
+  /** Repaso de la semana anterior a la que se planifica. */
+  loadReview?(weekStart: string): Promise<WeeklyReview>;
 }
 
 /** Sábado y domingo se planifica la semana siguiente. */
@@ -50,6 +54,13 @@ export function SemanaScreen({ weekStart = defaultWeekStart(), deps }: { weekSta
   const [sheet, setSheet] = useState<Sheet>(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState<WeeklyReview | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    deps.loadReview?.(shiftDay(weekStart, -7)).then(r => { if (alive) setReview(r); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [weekStart, deps]);
 
   useEffect(() => {
     let alive = true;
@@ -154,6 +165,7 @@ export function SemanaScreen({ weekStart = defaultWeekStart(), deps }: { weekSta
     <main className="screen">
       <div className="eyebrow">Planifica {range}</div>
       <h1 className="title">Tu semana.</h1>
+      {review && <ReviewCard r={review} />}
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <div className="card week">
           {days.map((d, i) => (

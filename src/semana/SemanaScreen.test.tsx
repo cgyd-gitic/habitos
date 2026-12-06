@@ -78,3 +78,26 @@ test('una cirugía arrastrada se guarda como cabecera con 6 días de seguimiento
   const saved = (deps.saveWeek as ReturnType<typeof vi.fn>).mock.calls[0][1] as Activity[];
   expect(saved.filter(x => x.kind === 'cirugia')).toEqual([expect.objectContaining({ day: '2026-12-09', details: expect.objectContaining({ followUpDays: 6 }) })]);
 });
+
+test('repaso de la semana que acaba antes de planificar la siguiente', async () => {
+  const loadReview = vi.fn(async () => ({
+    sleepAvgMin: 410, sleepNights: 5, trainingsDone: 4, trainingsPlanned: 5, personsContacted: 2, meTimeCount: 1,
+    supplementsTaken: 6, supplementsExpected: 7, weight: { avgKg: 78.3, prevAvgKg: 78, pctPerWeek: 0.38, status: 'en_rango' as const },
+  }));
+  renderSemana(TEMPLATE_WEEK, { loadReview });
+  expect(await screen.findByText('Repaso de la semana')).toBeVisible();
+  expect(loadReview).toHaveBeenCalledWith('2026-11-30');
+  expect(screen.getByText('6 h 50')).toBeVisible();
+  expect(screen.getByText('4 de 5')).toBeVisible();
+  expect(screen.getByText('6 de 7')).toBeVisible();
+  expect(screen.getByText('+0,38 %')).toBeVisible();
+});
+
+test('sin datos de Salud el repaso lo dice en vez de mostrar ceros', async () => {
+  renderSemana(TEMPLATE_WEEK, { loadReview: async () => ({
+    sleepAvgMin: null, sleepNights: 0, trainingsDone: null, trainingsPlanned: 5, personsContacted: 0, meTimeCount: 0,
+    supplementsTaken: 0, supplementsExpected: 0, weight: null,
+  }) });
+  expect(await screen.findByText('Repaso de la semana')).toBeVisible();
+  expect(screen.getAllByText('sin datos').length).toBeGreaterThanOrEqual(2);
+});

@@ -8,9 +8,9 @@ const MOVED: Mismatch = { kind: 'moved', activityId: 'cf', from: '07:00', to: '1
 function renderHoy(over: Partial<HoyData & HoyDeps> = {}) {
   const data: HoyData = {
     day: '2026-12-08', dayType: 'libre', ctx: 'festivo', acts: [], mismatches: [], waterMl: 0, targetMl: 3400,
-    health: { sleep_min: 430, hrv_ms: 58 }, caffeineMg: 0, persons: [], meTime: [], balance: { workHours: 30, otherHours: 6 }, ...over,
+    health: { sleep_min: 430, hrv_ms: 58 }, caffeineMg: 0, supplements: [], weight: null, persons: [], meTime: [], balance: { workHours: 30, otherHours: 6 }, ...over,
   };
-  const deps: HoyDeps = { acceptMove: vi.fn(), enqueueDrink: vi.fn(), markContacted: vi.fn(), ...over };
+  const deps: HoyDeps = { acceptMove: vi.fn(), enqueueDrink: vi.fn(), markContacted: vi.fn(), markSupplement: vi.fn(), ...over };
   render(<HoyScreen data={data} deps={deps} />);
   return deps;
 }
@@ -82,4 +82,19 @@ test('la cerveza no cuenta para la hidratación', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Otra bebida' }));
   await userEvent.click(screen.getByRole('button', { name: /^Cerveza · 330 ml$/ }));
   expect(screen.getByText(/^1,0 L/)).toBeVisible();
+});
+
+test('marcar un suplemento como tomado', async () => {
+  const deps = renderHoy({ supplements: [{ id: 's1', label: 'Creatina 5 g', time: '08:15', taken: false }, { id: 's2', label: 'Magnesio 300 mg', time: '21:30', taken: true }] });
+  expect(screen.getByText('Creatina 5 g')).toBeVisible();
+  expect(screen.getByText('Tomado: Magnesio 300 mg')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Tomado: Creatina 5 g' }));
+  expect(deps.markSupplement).toHaveBeenCalledWith('s1');
+  expect(screen.queryByRole('button', { name: 'Tomado: Creatina 5 g' })).toBeNull();
+});
+
+test('tendencia de peso en Hoy', () => {
+  renderHoy({ weight: { avgKg: 78.3, prevAvgKg: 78, pctPerWeek: 0.38, status: 'en_rango' } });
+  expect(screen.getByText('78,3 kg')).toBeVisible();
+  expect(screen.getByText(/\+0,38 % semanal · en rango/)).toBeVisible();
 });

@@ -5,6 +5,7 @@ import type { WeekPlanRow } from '../data/weekRepo';
 import { buildWeek, shiftDay } from '@domain/week.ts';
 import { planDay } from '@domain/notifications.ts';
 import { drinkById } from '@domain/drinks.ts';
+import { weeklyReview } from '@domain/weeklyReview.ts';
 import type { Supplement } from '@domain/supplements.ts';
 import { USER_TEMPLATE } from './template';
 import type { HoySource } from '../hoy/HoyContainer';
@@ -50,10 +51,22 @@ export const demoSemanaDeps: SemanaDeps = {
   },
   async loadMeTime(weekStart) { return store.meTime.get(weekStart) ?? []; },
   async saveMeTime(weekStart, items) { store.meTime.set(weekStart, items); },
+  async loadReview(weekStart) {
+    return weeklyReview({
+      weekStart, acts: buildWeek(weekStart, demoTemplate, [], {}), wake: '06:15', disconnect: '22:00',
+      healthDays: Array.from({ length: 6 }, (_, i) => ({ day: shiftDay(weekStart, i), sleep_min: [431, 402, 455, 380, 418, 470][i] })),
+      workouts: [0, 1, 3].map(i => ({ start_at: `${shiftDay(weekStart, i)}T06:00:00Z`, end_at: `${shiftDay(weekStart, i)}T07:00:00Z`, type: 'HIIT' })),
+      contacts: [{ person_id: 'p1', at: `${shiftDay(weekStart, 2)}T18:00:00Z` }],
+      meTime: [{ day: shiftDay(weekStart, 5) }],
+      supplements: demoSupps, supplementLogs: [0, 1, 2, 4, 5].map(i => ({ supplement_id: 'sup1', day: shiftDay(weekStart, i) })),
+      weight: { avgKg: 78.3, prevAvgKg: 78, pctPerWeek: 0.38, status: 'en_rango' },
+    });
+  },
 };
 
 const water: { day: string; ml: number; drink: string; caffeine_mg: number }[] = [];
 const contacts: { person_id: string; at: string }[] = [];
+const suppLogs: { supplement_id: string; day: string }[] = [];
 
 export const demoHoySource: HoySource = {
   async loadRaw(day) {
@@ -62,18 +75,23 @@ export const demoHoySource: HoySource = {
     const week = await demoSemanaDeps.loadWeek(ws);
     return {
       day, week, template: USER_TEMPLATE,
-      healthDays: [{ day: y, sleep_min: 431, hrv_ms: 58, weight_kg: 78.4 }],
+      healthDays: [
+        { day: y, sleep_min: 431, hrv_ms: 58, weight_kg: 78.4 },
+        ...[1, 3, 5, 8, 10, 12].map((n, i) => ({ day: shiftDay(day, -n - 1), weight_kg: [78.3, 78.2, 78.1, 77.9, 78.0, 77.8][i] })),
+      ],
       workouts: [{ start_at: `${day}T09:12:00.000Z`, end_at: `${day}T10:05:00.000Z`, type: 'HIIT', avg_hr: 138, source: 'Polar' }],
       waterLogs: water.filter(w => w.day === day),
       persons: [{ id: 'p1', name: 'Mamá', every_days: 5 }, { id: 'p2', name: 'Marc', every_days: 10 }],
       contacts: [{ person_id: 'p1', at: `${shiftDay(day, -6)}T18:00:00Z` }, { person_id: 'p2', at: `${shiftDay(day, -3)}T18:00:00Z` }, ...contacts],
       meTime: (store.meTime.get(ws) ?? []).map(m => ({ day: m.day, start: m.start, label: m.label })),
       fallbackWeightKg: 78,
+      supplements: demoSupps, supplementLogs: suppLogs,
     };
   },
   async acceptMove() { /* en demo no se guarda */ },
   async addDrink(day, id) { const d = drinkById(id)!; water.push({ day, ml: d.ml, drink: d.id, caffeine_mg: d.caffeineMg }); },
   async markContacted(id) { contacts.push({ person_id: id, at: new Date().toISOString() }); },
+  async markSupplement(day, id) { suppLogs.push({ supplement_id: id, day }); },
 };
 
 let demoSettings: Settings | null = { ...DEFAULT_SETTINGS, sex: 'm', height_cm: 178, fallback_weight_kg: 78 };

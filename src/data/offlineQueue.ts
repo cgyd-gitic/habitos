@@ -1,6 +1,6 @@
 import { get, set } from 'idb-keyval';
 
-export interface QueuedOp { table: 'water_log' | 'contact_log'; row: Record<string, unknown>; clientId: string }
+export interface QueuedOp { table: 'water_log' | 'contact_log' | 'supplement_log'; row: Record<string, unknown>; clientId: string }
 
 const KEY = 'offline-queue';
 let chain: Promise<unknown> = Promise.resolve();

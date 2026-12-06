@@ -7,12 +7,15 @@ import type { DayType } from '@domain/week.ts';
 import type { Mismatch } from '@domain/today.ts';
 import type { HealthDailyRow } from '@domain/health.ts';
 import { DRINKS, CAFFEINE_CUTOFF, CAFFEINE_MAX_MG, hydrationMl, type Drink } from '@domain/drinks.ts';
+import type { WeightTrend } from '@domain/weightTrend.ts';
 import { chipLabel } from '../semana/DayRow';
 import './hoy.css';
 
 export interface HoyData {
   day: string; dayType: DayType; ctx?: ContextKind; acts: Activity[];
   mismatches: Mismatch[]; waterMl: number; targetMl: number; caffeineMg: number;
+  supplements: { id: string; label: string; time: string; taken: boolean }[];
+  weight: WeightTrend | null;
   health: Pick<HealthDailyRow, 'sleep_min' | 'hrv_ms' | 'rhr'> | null;
   persons: { id: string; name: string; daysSince: number | null }[];
   meTime: { start: string; label: string }[];
@@ -21,6 +24,7 @@ export interface HoyData {
 export interface HoyDeps {
   acceptMove(m: Mismatch): void | Promise<void>;
   enqueueDrink(drinkId: string): void | Promise<void>;
+  markSupplement(supplementId: string): void | Promise<void>;
   markContacted(personId: string): void | Promise<void>;
   /** Silencia agua y comida 4 h (en iPhone los avisos no muestran el botón). */
   snooze?(): Promise<void>;
@@ -29,6 +33,12 @@ export interface HoyDeps {
 const DAY_TYPE: Record<DayType, string> = {
   trabajo: 'Trabajo', cirugia_d1: 'Cirugía · día 1', cirugia_seguimiento: 'Cirugía · seguimiento', congreso: 'Congreso', libre: 'Día libre',
 };
+const TREND_LABEL = { en_rango: 'en rango', rapido: 'más rápido de lo ideal (+0,25–0,5 %)', lento: 'por debajo del objetivo (+0,25–0,5 %)', faltan_datos: '' } as const;
+function trendText(w: WeightTrend): string {
+  if (w.pctPerWeek === null) return 'Faltan pesajes: con 3 por semana se ve la tendencia.';
+  const pct = `${w.pctPerWeek > 0 ? '+' : ''}${w.pctPerWeek.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`;
+  return `${pct} semanal · ${TREND_LABEL[w.status]}`;
+}
 const liters = (ml: number) => `${(ml / 1000).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} L`;
 const hm = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, '0')}`;
 
@@ -39,6 +49,7 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
   const [drinkHint, setDrinkHint] = useState('');
   const [dismissed, setDismissed] = useState<number[]>([]);
   const [contacted, setContacted] = useState<string[]>([]);
+  const [taken, setTaken] = useState<string[]>(() => data.supplements.filter(x => x.taken).map(x => x.id));
   const [snoozedUntil, setSnoozedUntil] = useState('');
   const [snoozeErr, setSnoozeErr] = useState('');
   const inSurgery = data.dayType === 'cirugia_d1' || data.dayType === 'cirugia_seguimiento';
@@ -132,6 +143,29 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
           {data.health?.hrv_ms ? <div className="big">{Math.round(data.health.hrv_ms)} <span className="muted">ms</span></div> : <div className="muted">—</div>}
         </div>
       </div>
+
+      {data.supplements.length > 0 && (
+        <div className="card">
+          <div className="t">Suplementos</div>
+          {data.supplements.map(x => (
+            <div className="line" key={x.id}>
+              <span><span className="muted supp-time">{x.time}</span> {x.label}</span>
+              {taken.includes(x.id)
+                ? <span className="muted">Tomado: {x.label}</span>
+                : <button type="button" className="chip" aria-label={`Tomado: ${x.label}`}
+                    onClick={() => { setTaken(t => [...t, x.id]); void deps.markSupplement(x.id); }}>Tomado</button>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {data.weight && (
+        <div className="card">
+          <div className="t">Peso · media 7 días</div>
+          <div className="big">{data.weight.avgKg.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg</div>
+          <p className="muted" style={{ marginTop: 4 }}>{trendText(data.weight)}</p>
+        </div>
+      )}
 
       <div className="card">
         <div className="t">Presente</div>
