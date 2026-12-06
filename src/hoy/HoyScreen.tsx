@@ -6,12 +6,13 @@ import { CONTEXT_LABELS } from '@domain/activities.ts';
 import type { DayType } from '@domain/week.ts';
 import type { Mismatch } from '@domain/today.ts';
 import type { HealthDailyRow } from '@domain/health.ts';
+import { DRINKS, CAFFEINE_CUTOFF, CAFFEINE_MAX_MG, hydrationMl, type Drink } from '@domain/drinks.ts';
 import { chipLabel } from '../semana/DayRow';
 import './hoy.css';
 
 export interface HoyData {
   day: string; dayType: DayType; ctx?: ContextKind; acts: Activity[];
-  mismatches: Mismatch[]; waterMl: number; targetMl: number;
+  mismatches: Mismatch[]; waterMl: number; targetMl: number; caffeineMg: number;
   health: Pick<HealthDailyRow, 'sleep_min' | 'hrv_ms' | 'rhr'> | null;
   persons: { id: string; name: string; daysSince: number | null }[];
   meTime: { start: string; label: string }[];
@@ -19,7 +20,7 @@ export interface HoyData {
 }
 export interface HoyDeps {
   acceptMove(m: Mismatch): void | Promise<void>;
-  enqueueWater(ml: number): void | Promise<void>;
+  enqueueDrink(drinkId: string): void | Promise<void>;
   markContacted(personId: string): void | Promise<void>;
   /** Silencia agua y comida 4 h (en iPhone los avisos no muestran el botón). */
   snooze?(): Promise<void>;
@@ -33,6 +34,9 @@ const hm = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 
 
 export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
   const [water, setWater] = useState(data.waterMl);
+  const [caffeine, setCaffeine] = useState(data.caffeineMg);
+  const [showDrinks, setShowDrinks] = useState(false);
+  const [drinkHint, setDrinkHint] = useState('');
   const [dismissed, setDismissed] = useState<number[]>([]);
   const [contacted, setContacted] = useState<string[]>([]);
   const [snoozedUntil, setSnoozedUntil] = useState('');
@@ -40,6 +44,16 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
   const inSurgery = data.dayType === 'cirugia_d1' || data.dayType === 'cirugia_seguimiento';
   const date = format(parseISO(data.day), "EEEE d MMM", { locale: es });
   const pct = Math.min(100, Math.round((water / Math.max(data.targetMl, 1)) * 100));
+  const drink = (d: Drink) => {
+    setWater(w => w + hydrationMl(d.id, d.ml));
+    setCaffeine(c => c + d.caffeineMg);
+    setShowDrinks(false);
+    const now = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+    if (!d.hydrates) setDrinkHint('El alcohol no cuenta para el agua de hoy.');
+    else if (d.caffeineMg >= 30 && now >= CAFFEINE_CUTOFF && !inSurgery) setDrinkHint('Pasadas las 14:00 mejor descafeinado: la cafeína tarda unas 5 h en reducirse a la mitad y afecta al sueño.');
+    else setDrinkHint('');
+    void deps.enqueueDrink(d.id);
+  };
   const pending = data.mismatches.map((m, i) => ({ m, i })).filter(x => !dismissed.includes(x.i));
   const persons = data.persons.filter(p => !contacted.includes(p.id));
 
@@ -91,9 +105,21 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
         <div className="t">Agua</div>
         <div className="water-row">
           <div className="big">{liters(water)} <span className="of">de {liters(data.targetMl)}</span></div>
-          <button type="button" className="chip add" onClick={() => { setWater(w => w + 250); void deps.enqueueWater(250); }}>+250 ml</button>
+          <button type="button" className="chip add" onClick={() => drink(DRINKS[0])}>+250 ml</button>
         </div>
         <div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progreso de agua"><b style={{ width: `${pct}%` }} /></div>
+        <div className="drink-foot">
+          <button type="button" className="drink-toggle" aria-expanded={showDrinks} onClick={() => setShowDrinks(v => !v)}>Otra bebida</button>
+          {caffeine > 0 && <span className={caffeine > CAFFEINE_MAX_MG ? 'caf over' : 'caf'}>Cafeína {caffeine} de {CAFFEINE_MAX_MG} mg</span>}
+        </div>
+        {showDrinks && (
+          <div className="drinks">
+            {DRINKS.slice(1).map(d => (
+              <button key={d.id} type="button" className="drink" onClick={() => drink(d)}>{d.label} · {d.ml} ml</button>
+            ))}
+          </div>
+        )}
+        {drinkHint && <p className="drink-hint" role="status">{drinkHint}</p>}
       </div>
 
       <div className="grid2">

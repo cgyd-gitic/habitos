@@ -1,9 +1,10 @@
 import { shiftDay } from '@domain/week.ts';
 import type { Activity } from '@domain/activities.ts';
+import type { Supplement } from '@domain/supplements.ts';
 import { supabaseDb, type DbPort, type Row } from './db';
 import { enqueue, flush, type QueuedOp } from './offlineQueue';
 import { loadWeek, saveWeek, loadTemplate, saveTemplate, generateWeek } from './weekRepo';
-import { loadHoyRaw, acceptMove, addWater, weekStartOf } from './hoyRepo';
+import { loadHoyRaw, acceptMove, addDrink, weekStartOf } from './hoyRepo';
 import { format } from 'date-fns';
 import type { SemanaDeps, MeTime } from '../semana/SemanaScreen';
 import type { HoySource } from '../hoy/HoyContainer';
@@ -23,9 +24,8 @@ export const meTimeRepo = (db: DbPort = supabaseDb) => ({
     return rows.map(r => ({ id: String(r.id), day: String(r.day), start: String(r.start_at).slice(0, 5), label: String(r.label) }));
   },
   async saveMeTime(weekStart: string, items: MeTime[]): Promise<void> {
-    const old = await db.select('me_time', { gte: { day: weekStart }, lte: { day: shiftDay(weekStart, 6) } });
-    for (const r of old) await db.remove('me_time', { id: r.id });
-    await db.insert('me_time', items.map(m => ({ day: m.day, start_at: m.start, label: m.label })));
+    // Una transacción (función SQL save_me_time): o se guarda todo o nada.
+    await db.rpc('save_me_time', { p_week_start: weekStart, p_items: items.map(m => ({ day: m.day, start_at: m.start, label: m.label })) });
   },
 });
 
@@ -41,6 +41,9 @@ export const ajustesRepo = (db: DbPort = supabaseDb): Omit<AjustesDeps, 'pushSta
     return { id: String(r.id), name: String(r.name), every_days: Number(r.every_days) };
   },
   async removePerson(id) { await db.remove('person', { id }); },
+  async loadSupplements() { return (await db.select('supplement')) as unknown as Supplement[]; },
+  async addSupplement(x) { return (await db.upsert('supplement', x)) as unknown as Supplement; },
+  async removeSupplement(id) { await db.remove('supplement', { id }); },
   loadTemplate: () => loadTemplate(db),
   saveTemplate: (t: Record<number, Activity[]>) => saveTemplate(t, db),
 });
@@ -59,7 +62,7 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
     hoy: {
       loadRaw: day => loadHoyRaw(day, db),
       async acceptMove(raw, m) { await acceptMove(raw, m, db); await gen(weekStartOf(raw.day)); },
-      addWater: (day, ml) => addWater(day, ml, send),
+      addDrink: (day, id) => addDrink(day, id, send),
       async markContacted(personId) {
         const clientId = crypto.randomUUID();
         await enqueue({ table: 'contact_log', clientId, row: { person_id: personId, at: new Date().toISOString() } });

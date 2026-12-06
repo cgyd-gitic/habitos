@@ -16,3 +16,10 @@
 .presente-r { display: flex; gap: 8px; align-items: center; }
 .presente-r .chip { cursor: pointer; }
 .balance { margin-top: 10px; }
+.drink-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px; }
+.drink-toggle { border: 0; background: none; color: var(--on-dark); font: inherit; font-size: 13px; font-weight: 600; padding: 4px 0; cursor: pointer; }
+.caf { font-size: 12px; color: #b9bdaf; }
+.caf.over { color: #ffb4a8; font-weight: 600; }
+.drinks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.drink { border: 1px solid #3a3d36; background: #1d1f1b; color: #fff; font: inherit; font-size: 13px; padding: 7px 10px; border-radius: 10px; cursor: pointer; }
+.drink-hint { font-size: 12px; color: #b9bdaf; margin: 8px 0 0; line-height: 1.4; }

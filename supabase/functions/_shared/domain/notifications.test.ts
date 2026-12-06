@@ -116,3 +116,34 @@ test('tiempo para ti protegido: ningún otro aviso ±30 min alrededor de su inic
   expect(near).toEqual([]);
   expect(n.some(x => x.kind === 'tiempo_para_ti')).toBe(true);
 });
+
+const sup = (id: string, name: string, dose: string, moment: import('./supplements.ts').SupplementMoment) => ({ id, name, dose, moment, active: true });
+const SUPPS = [sup('1', 'Creatina', '5 g', 'post_entreno'), sup('2', 'Omega-3', '1 g', 'comida'), sup('3', 'Magnesio', '300 mg', 'dormir'), sup('4', 'Vitamina D3', '1000 UI', 'desayuno')];
+const suppAt = (n: ReturnType<typeof planDay>) => n.filter(x => x.kind === 'suplemento').map(x => [toMadridHHmm(x.fireAt), x.body]);
+
+test('suplementos: a la hora de su momento y agrupados', () => {
+  expect(suppAt(planDay('2026-12-07', TRABAJO_DAY, undefined, 80, S, { ...NO_EXTRAS, supplements: SUPPS }))).toEqual([
+    ['07:00', 'Vitamina D3 1000 UI'],
+    ['08:15', 'Creatina 5 g'],
+    ['14:00', 'Omega-3 1 g'],
+    ['21:30', 'Magnesio 300 mg'],
+  ]);
+});
+
+test('sin entreno, lo de post-entreno va con la comida y lo de pre-entreno no se avisa', () => {
+  const s = [...SUPPS, sup('5', 'Cafeína', '100 mg', 'pre_entreno')];
+  const r = suppAt(planDay('2026-12-07', FREE_DAY, undefined, 80, S, { ...NO_EXTRAS, supplements: s }));
+  expect(r).toContainEqual(['14:00', 'Creatina 5 g · Omega-3 1 g']);
+  expect(r.some(([, b]) => b.includes('Cafeína'))).toBe(false);
+});
+
+test('suplementos inactivos no se avisan', () => {
+  const r = suppAt(planDay('2026-12-07', FREE_DAY, undefined, 80, S, { ...NO_EXTRAS, supplements: [{ ...SUPPS[1], active: false }] }));
+  expect(r).toEqual([]);
+});
+
+test('en cirugía no hay aviso propio: los suplementos van en el primer aviso de comida', () => {
+  const n = planDay('2026-12-09', SURGERY_D1, undefined, 80, S, { ...NO_EXTRAS, supplements: SUPPS });
+  expect(n.some(x => x.kind === 'suplemento')).toBe(false);
+  expect(n.find(x => x.kind === 'comida')!.body).toMatch(/Toma también: Vitamina D3 1000 UI · Creatina 5 g · Omega-3 1 g · Magnesio 300 mg/);
+});

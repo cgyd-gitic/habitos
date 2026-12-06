@@ -7,7 +7,7 @@ import type { Mismatch } from '@domain/today.ts';
 export interface HoySource {
   loadRaw(day: string): Promise<HoyRaw>;
   acceptMove(raw: HoyRaw, m: Mismatch): Promise<void>;
-  addWater(day: string, ml: number): Promise<void>;
+  addDrink(day: string, drinkId: string): Promise<void>;
   markContacted(personId: string): Promise<void>;
   snooze?(): Promise<void>;
 }
@@ -28,7 +28,7 @@ export function HoyContainer({ source, day = format(new Date(), 'yyyy-MM-dd') }:
   return (
     <HoyScreen key={raw.day + raw.waterLogs.length} data={composeHoyData(raw)} deps={{
       acceptMove: async m => { await source.acceptMove(raw, m); await reload(); },
-      enqueueWater: ml => source.addWater(day, ml),
+      enqueueDrink: id => source.addDrink(day, id),
       markContacted: id => source.markContacted(id),
       snooze: source.snooze ? () => source.snooze!() : undefined,
     }} />

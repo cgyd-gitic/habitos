@@ -1,5 +1,6 @@
 import { format, startOfWeek, parseISO } from 'date-fns';
 import type { Activity } from '@domain/activities.ts';
+import { DRINKS, drinkById, hydrationMl } from '@domain/drinks.ts';
 import { buildWeek, classifyDay, composeWeekActs, ownBlocksOf, shiftDay } from '@domain/week.ts';
 import { trainingMinutes, waterTargetMl } from '@domain/notifications.ts';
 import { detectMismatches, personsDue, weeklyBalance } from '@domain/today.ts';
@@ -11,7 +12,7 @@ import { enqueue, flush } from './offlineQueue';
 
 export interface HoyRaw {
   day: string; week: LoadedWeek; template: Record<number, Activity[]>;
-  healthDays: HealthDailyRow[]; workouts: HealthWorkoutRow[]; waterLogs: { day: string; ml: number }[];
+  healthDays: HealthDailyRow[]; workouts: HealthWorkoutRow[]; waterLogs: { day: string; ml: number; drink?: string; caffeine_mg?: number }[];
   persons: { id: string; name: string; every_days: number }[]; contacts: { person_id: string; at: string }[];
   meTime: { day: string; start: string; label: string }[]; fallbackWeightKg: number;
 }
@@ -33,7 +34,8 @@ export function composeHoyData(r: HoyRaw): HoyData {
   return {
     day: r.day, dayType: classifyDay(r.day, today, ctx), ctx, acts: today,
     mismatches: detectMismatches(r.day, today, r.workouts),
-    waterMl: r.waterLogs.filter(l => l.day === r.day).reduce((s, l) => s + l.ml, 0),
+    waterMl: r.waterLogs.filter(l => l.day === r.day).reduce((s, l) => s + hydrationMl(l.drink ?? 'agua', l.ml), 0),
+    caffeineMg: r.waterLogs.filter(l => l.day === r.day).reduce((s, l) => s + (l.caffeine_mg ?? 0), 0),
     targetMl: waterTargetMl(weight, trainingMinutes(today)),
     health: sleepRow || hrvRow ? { sleep_min: sleepRow?.sleep_min, hrv_ms: hrvRow?.hrv_ms } : null,
     persons: personsDue(r.persons, r.contacts, r.day),
@@ -55,7 +57,7 @@ export async function loadHoyRaw(day: string, db: DbPort = supabaseDb): Promise<
   ]);
   return {
     day, week, template, healthDays: healthDays as unknown as HealthDailyRow[], workouts: workouts as unknown as HealthWorkoutRow[],
-    waterLogs: waterLogs as { day: string; ml: number }[], persons: persons as HoyRaw['persons'], contacts: contacts as HoyRaw['contacts'],
+    waterLogs: waterLogs as HoyRaw['waterLogs'], persons: persons as HoyRaw['persons'], contacts: contacts as HoyRaw['contacts'],
     meTime: meTime.map(m => ({ day: String(m.day), start: String(m.start_at ?? m.start).slice(0, 5), label: String(m.label) })), fallbackWeightKg: Number(settings[0]?.fallback_weight_kg ?? 75),
   };
 }
@@ -73,8 +75,10 @@ export async function acceptMove(raw: HoyRaw, m: import('@domain/today.ts').Mism
   await saveWeek(ws, [...next, ...ownBlocks], raw.week.contexts, db);
 }
 
-export async function addWater(day: string, ml: number, send: (op: Parameters<typeof enqueue>[0]) => Promise<void>) {
+/** Apunta una bebida (cantidad aproximada) en la cola sin conexión y la envía si hay red. */
+export async function addDrink(day: string, drinkId: string, send: (op: Parameters<typeof enqueue>[0]) => Promise<void>) {
+  const d = drinkById(drinkId) ?? DRINKS[0];
   const clientId = crypto.randomUUID();
-  await enqueue({ table: 'water_log', clientId, row: { day, ml, logged_at: new Date().toISOString(), client_id: clientId } });
+  await enqueue({ table: 'water_log', clientId, row: { day, ml: d.ml, drink: d.id, caffeine_mg: d.caffeineMg, logged_at: new Date().toISOString(), client_id: clientId } });
   if (navigator.onLine) await flush(send);
 }

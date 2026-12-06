@@ -4,6 +4,8 @@ import type { SemanaDeps, MeTime } from '../semana/SemanaScreen';
 import type { WeekPlanRow } from '../data/weekRepo';
 import { buildWeek, shiftDay } from '@domain/week.ts';
 import { planDay } from '@domain/notifications.ts';
+import { drinkById } from '@domain/drinks.ts';
+import type { Supplement } from '@domain/supplements.ts';
 import { USER_TEMPLATE } from './template';
 import type { HoySource } from '../hoy/HoyContainer';
 import { weekStartOf } from '../data/hoyRepo';
@@ -50,7 +52,7 @@ export const demoSemanaDeps: SemanaDeps = {
   async saveMeTime(weekStart, items) { store.meTime.set(weekStart, items); },
 };
 
-const water: { day: string; ml: number }[] = [];
+const water: { day: string; ml: number; drink: string; caffeine_mg: number }[] = [];
 const contacts: { person_id: string; at: string }[] = [];
 
 export const demoHoySource: HoySource = {
@@ -70,12 +72,13 @@ export const demoHoySource: HoySource = {
     };
   },
   async acceptMove() { /* en demo no se guarda */ },
-  async addWater(day, ml) { water.push({ day, ml }); },
+  async addDrink(day, id) { const d = drinkById(id)!; water.push({ day, ml: d.ml, drink: d.id, caffeine_mg: d.caffeineMg }); },
   async markContacted(id) { contacts.push({ person_id: id, at: new Date().toISOString() }); },
 };
 
 let demoSettings: Settings | null = { ...DEFAULT_SETTINGS, sex: 'm', height_cm: 178, fallback_weight_kg: 78 };
 let demoTemplate: Record<number, Activity[]> = USER_TEMPLATE;
+let demoSupps: Supplement[] = [{ id: 'sup1', name: 'Creatina monohidrato', dose: '5 g', moment: 'post_entreno', active: true }];
 let demoPersons: Person[] = [{ id: 'p1', name: 'Mamá', every_days: 5 }, { id: 'p2', name: 'Marc', every_days: 10 }];
 
 export const demoAjustesDeps: AjustesDeps = {
@@ -86,6 +89,9 @@ export const demoAjustesDeps: AjustesDeps = {
   async removePerson(id) { demoPersons = demoPersons.filter(p => p.id !== id); },
   async loadTemplate() { return demoTemplate; },
   async saveTemplate(t) { demoTemplate = t; },
+  async loadSupplements() { return demoSupps; },
+  async addSupplement(x) { const n = { id: crypto.randomUUID(), active: true, ...x }; demoSupps = [...demoSupps, n]; return n; },
+  async removeSupplement(id) { demoSupps = demoSupps.filter(x => x.id !== id); },
   pushState: () => 'unsupported',
   async subscribe() { return 'unsupported'; },
 };

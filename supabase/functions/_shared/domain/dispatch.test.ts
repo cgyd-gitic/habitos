@@ -31,3 +31,11 @@ test('los tipos desactivados en Ajustes se cancelan aunque ya estuvieran program
   expect(r.send.map(x => x.kind)).toEqual(['agua']);
   expect(r.cancel.map(x => x.kind)).toEqual(['pausa']);
 });
+
+test('un recordatorio de persona se cancela si ya la marcaste como «Hecho»', () => {
+  const p = { ...row('09:55', 'persona'), data: { personId: 'p1' } };
+  const q = { ...row('09:56', 'persona'), data: { personId: 'p2' } };
+  const r = selectDue([p, q], at('10:00'), null, [], new Set(['p1']));
+  expect(r.cancel.map(x => x.data.personId)).toEqual(['p1']);
+  expect(r.send.map(x => x.data.personId)).toEqual(['p2']);
+});

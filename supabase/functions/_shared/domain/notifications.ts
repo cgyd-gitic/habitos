@@ -2,19 +2,26 @@ import { fromZonedTime } from 'date-fns-tz';
 import type { Activity, ContextKind } from './activities.ts';
 import { isTraining } from './activities.ts';
 import { classifyDay, weekdayOf } from './week.ts';
+import type { SupplementMoment } from './supplements.ts';
 
 export const TZ = 'Europe/Madrid';
 
-export type NotifKind = 'agua' | 'pausa' | 'persona' | 'tiempo_para_ti' | 'desconecta' | 'planificar' | 'batch' | 'subir_wod' | 'comida';
+export type NotifKind = 'agua' | 'pausa' | 'persona' | 'tiempo_para_ti' | 'desconecta' | 'planificar' | 'batch' | 'subir_wod' | 'comida' | 'suplemento' | 'semana_pendiente';
 
 export interface PlannedNotification { fireAt: string; kind: NotifKind; title: string; body: string; data?: Record<string, unknown> }
 export interface NotifSettings { wake: string; disconnect: string; workStart: string; workEnd: string; disabled: NotifKind[] }
-export interface PlanExtras { personsDue: { id: string; name: string }[]; meTime: { start: string; label: string }[]; trainedYesterday: boolean }
+export interface PlanExtras {
+  personsDue: { id: string; name: string }[]; meTime: { start: string; label: string }[]; trainedYesterday: boolean;
+  supplements?: import('./supplements.ts').Supplement[];
+}
 
 export const WATER_TIMES = ['07:30', '09:30', '11:00', '12:30', '14:30', '16:30', '19:00'];
 const PAUSE_EVERY = 55;
 const SURGERY_WATER_EVERY = 150;
 const ME_TIME_GUARD = 30;
+const LUNCH = '14:00';
+const DINNER = '21:00';
+const MOMENT_ORDER: SupplementMoment[] = ['desayuno', 'pre_entreno', 'post_entreno', 'comida', 'cena', 'dormir'];
 
 const toMin = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const toHHmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -80,6 +87,28 @@ export function planDay(
   if (wd === 6) push('planificar', '09:30', 'Planifica tu semana', '10 minutos para dejar la semana lista.');
   if (wd === 7) push('batch', '10:00', 'Batch cooking', 'Hoy toca preparar los tuppers de la semana.');
   if (extras.trainedYesterday && !inSurgery) push('subir_wod', '09:15', 'Sube el WOD de ayer', 'Pega el texto o la captura de Cross Hero.');
+
+  // Suplementos: agrupados por hora; en cirugía van dentro del primer aviso de comida.
+  const supps = (extras.supplements ?? []).filter(x => x.active)
+    .map((x, i) => ({ x, i })).sort((a, b) => MOMENT_ORDER.indexOf(a.x.moment) - MOMENT_ORDER.indexOf(b.x.moment) || a.i - b.i).map(({ x }) => x);
+  if (supps.length) {
+    const label = (x: { name: string; dose: string }) => (x.dose ? `${x.name} ${x.dose}` : x.name);
+    if (surgery) {
+      const firstMeal = out.find(n => n.kind === 'comida');
+      if (firstMeal) firstMeal.body += ` Toma también: ${supps.map(label).join(' · ')}.`;
+    } else {
+      const training = today.filter(a => isTraining(a.kind) && !a.optional && a.start && a.end).sort((a, b) => a.start!.localeCompare(b.start!))[0];
+      const at: Record<SupplementMoment, number | null> = {
+        desayuno: toMin(s.wake) + 45,
+        pre_entreno: training ? toMin(training.start!) - 30 : null,
+        post_entreno: training ? toMin(training.end!) + 15 : toMin(LUNCH),
+        comida: toMin(LUNCH), cena: toMin(DINNER), dormir: toMin(s.disconnect) - 30,
+      };
+      const groups = new Map<number, string[]>();
+      supps.forEach(x => { const t = at[x.moment]; if (t !== null) groups.set(t, [...(groups.get(t) ?? []), label(x)]); });
+      [...groups.entries()].forEach(([t, names]) => push('suplemento', toHHmm(t), 'Suplementos', names.join(' · ')));
+    }
+  }
 
   const wake = toMin(s.wake), off = toMin(s.disconnect);
   // Durante la cirugía (día 1, fin y seguimiento) solo agua y comida.

@@ -28,7 +28,7 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
    npx supabase link --project-ref <PROJECT_REF>
    npx supabase db push
    ```
-3. Comprueba la seguridad: pega `supabase/tests/rls.test.sql` y `supabase/tests/claim_due.test.sql` en el SQL Editor; todas las líneas deben salir `ok`.
+3. Comprueba la seguridad: activa la extensión `pgtap` (Database → Extensions) y pega `supabase/tests/rls.test.sql`, `claim_due.test.sql` y `save_week.test.sql` en el SQL Editor; todas las líneas deben salir `ok`.
 4. Genera las claves VAPID (avisos push):
    ```bash
    npx web-push generate-vapid-keys
@@ -70,6 +70,9 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 - **Día siguiente a un WOD:** subir los entrenos de Cross Hero (aviso a las 09:15).
 - En cirugía solo hay avisos de agua y comida, silenciosos. Para silenciarlos 4 h usa el botón **Silenciar 4 h** de Hoy (en iPhone los avisos no muestran botones).
 - «Tiempo para ti» está protegido: ningún otro aviso 30 min antes o después.
+- **Bebidas:** «+250 ml» apunta agua; «Otra bebida» apunta café, batido, té… con cantidades aproximadas. Todo lo que no lleva alcohol cuenta para el agua; la cafeína se suma (máx. 400 mg/día).
+- **Suplementos:** en Ajustes, con sugerencias con evidencia; aviso a la hora de cada momento.
+- **Semana sin generar:** aviso el sábado 20:00 y el domingo 12:00 y 20:00 (y el lunes 08:00 si sigue sin generar).
 - Los cambios en Ajustes vuelven a programar los avisos de la semana al momento.
 
 ## Estructura

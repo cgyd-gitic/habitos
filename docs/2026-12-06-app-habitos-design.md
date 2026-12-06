@@ -248,3 +248,12 @@ Tablas principales: `week_template`, `week_plan` (semana), `activity` (etiqueta 
 - Diseño final de la pantalla de Ajustes y onboarding (instalar PWA, permitir notificaciones, instalar Atajo, datos iniciales).
 - Verificar y enlazar las referencias de suplementos.
 - Exportación opcional a Google Sheets.
+
+## 11. Cambios pedidos tras la fase 1 (7 dic 2026)
+
+1. **Horario de verano:** toda hora guardada o borrada se calcula en Europe/Madrid (nunca un desfase fijo).
+2. **Personas:** el recordatorio se calcula día a día (la persona «toca» cuando han pasado sus N días desde el último contacto) y se cancela al enviarlo si ya la marcaste como «Hecho». Como mucho un recordatorio cada 3 días por persona.
+3. **Semana sin generar:** si la semana siguiente no está generada, aviso el sábado 20:00, el domingo 12:00 y el domingo 20:00; si la semana en curso no lo está, el lunes 08:00. No se manda durante una cirugía.
+4. **Guardado atómico:** guardar la semana y «Tiempo para ti» es una sola transacción en la base de datos: o se guarda todo o nada (si se corta la conexión, la semana anterior queda intacta y se puede reintentar).
+5. **Bebidas:** el registro de agua pasa a ser de bebidas con cantidades aproximadas: agua, café, café con leche sin lactosa, descafeinado, té, infusión, batido post-entreno, bebida isotónica, refresco y cerveza. Todas las bebidas sin alcohol cuentan para la hidratación (el café en dosis habituales hidrata casi como el agua; Killer et al., PLoS One 2014; Maughan et al., AJCN 2016); el alcohol no cuenta. Se suma la cafeína del día frente al máximo de 400 mg (EFSA 2015) y se recuerda evitarla después de las 14:00 (§8.3).
+6. **Suplementos:** lista editable (nombre, dosis, momento: desayuno, pre-entreno, post-entreno, comida, cena o antes de dormir) con sugerencias de §8.2 de un toque. Recordatorio agrupado a la hora del momento (desayuno = levantarse + 45 min, pre = 30 min antes del entreno, post = 15 min después —o en la comida si no hay entreno—, comida 14:00, cena 21:00, dormir = desconectar − 30 min). En cirugía no hay aviso propio: se añade al aviso de comida. Información, no prescripción.

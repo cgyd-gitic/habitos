@@ -2,10 +2,10 @@
 import { admin, cors, json } from '../_shared/admin.ts';
 import { userFromRequest } from '../_shared/auth.ts';
 import type { Activity, ActivityKind, ContextKind } from '../_shared/domain/activities.ts';
-import { isTraining } from '../_shared/domain/activities.ts';
 import { composeWeekActs, expandBlocks, shiftDay } from '../_shared/domain/week.ts';
-import { planDay, type NotifKind, type PlannedNotification } from '../_shared/domain/notifications.ts';
-import { personsDue } from '../_shared/domain/today.ts';
+import type { NotifKind } from '../_shared/domain/notifications.ts';
+import { deleteWindow, planWeek } from '../_shared/domain/planWeek.ts';
+import type { Supplement } from '../_shared/domain/supplements.ts';
 
 type Row = Record<string, unknown>;
 const fromRow = (r: Row): Activity => ({
@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
     Promise.resolve(p).then(({ data, error }) => { if (error) throw new Error(error.message); return data ?? []; });
 
   const nextStart = shiftDay(weekStart, 7);
-  const [plans, blockRows, ctxRows, tplRows, settingsRows, healthRows, persons, contacts, meRows] = await Promise.all([
+  const [plans, blockRows, ctxRows, tplRows, settingsRows, healthRows, persons, contacts, meRows, suppRows] = await Promise.all([
     q(db.from('week_plan').select('*').eq('user_id', userId).in('week_start', [weekStart, nextStart])),
     q(db.from('activity').select('*').eq('user_id', userId).in('kind', ['cirugia', 'congreso']).gte('day', shiftDay(weekStart, -20)).lte('day', shiftDay(nextStart, 6))),
     q(db.from('day_context').select('*').eq('user_id', userId).gte('day', weekStart).lte('day', shiftDay(nextStart, 6))),
@@ -36,6 +36,7 @@ Deno.serve(async (req) => {
     q(db.from('person').select('*').eq('user_id', userId)),
     q(db.from('contact_log').select('*').eq('user_id', userId)),
     q(db.from('me_time').select('*').eq('user_id', userId).gte('day', weekStart).lte('day', shiftDay(nextStart, 6))),
+    q(db.from('supplement').select('*').eq('user_id', userId).eq('active', true)),
   ]);
 
   const template = Object.fromEntries(tplRows.map(r => [Number(r.weekday), (r.activities as Activity[]) ?? []]));
@@ -64,19 +65,15 @@ Deno.serve(async (req) => {
     disabled: ((s.rules as { disabled?: NotifKind[] } | undefined)?.disabled ?? []),
   };
   const weight = Number(healthRows[0]?.weight_kg ?? s.fallback_weight_kg ?? 75);
-  const due = personsDue(persons as { id: string; name: string; every_days: number }[], contacts as { person_id: string; at: string }[], days[0]);
-
-  const planned: PlannedNotification[] = days.flatMap(day => {
-    const yesterday = shiftDay(day, -1);
-    const trainedYesterday = acts.some(a => a.day === yesterday && isTraining(a.kind) && !a.optional);
-    return planDay(day, acts, contexts[day], weight, settings, {
-      personsDue: day === days[0] || days.indexOf(day) % 3 === 0 ? due : [],
-      meTime: meRows.filter(m => m.day === day).map(m => ({ start: String(m.start_at).slice(0, 5), label: String(m.label) })),
-      trainedYesterday,
-    });
+  const planned = planWeek({
+    days, acts, contexts, weightKg: weight, settings,
+    persons: persons as { id: string; name: string; every_days: number }[],
+    contacts: contacts as { person_id: string; at: string }[],
+    meTime: meRows.map(m => ({ day: String(m.day), start: String(m.start_at).slice(0, 5), label: String(m.label) })),
+    supplements: suppRows as unknown as Supplement[],
   });
 
-  const from = `${days[0]}T00:00:00+01:00`, to = `${shiftDay(days[days.length - 1], 1)}T03:00:00+01:00`;
+  const { from, to } = deleteWindow(days);
   const del = await db.from('scheduled_notification').delete().eq('user_id', userId).eq('status', 'pending').gte('fire_at', from).lt('fire_at', to);
   if (del.error) return json({ error: del.error.message }, 500);
   const now = new Date().toISOString();

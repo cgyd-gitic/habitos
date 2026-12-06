@@ -10,6 +10,7 @@ function fakeDb(seed: Record<string, Row[]> = {}) {
     async upsert(table, row, onConflict) { calls.push({ op: 'upsert', table, arg: row, extra: onConflict }); return { id: 'new', ...row }; },
     async insert(table, rows) { calls.push({ op: 'insert', table, arg: rows }); },
     async remove(table, match) { calls.push({ op: 'remove', table, arg: match }); },
+    async rpc(fn, args) { calls.push({ op: 'rpc', table: fn, arg: args }); return { id: 'plan-1', version: 1 }; },
   };
   return db;
 }
@@ -32,8 +33,7 @@ test('me_time se lee como {day, start, label} y se reescribe la semana', async (
   expect(await r.loadMeTime('2026-12-07')).toEqual([{ id: 'm1', day: '2026-12-09', start: '19:30', label: 'Leer' }]);
   await r.saveMeTime('2026-12-07', [{ id: 'x', day: '2026-12-10', start: '18:00', label: 'Paseo' }]);
   expect(db.calls).toEqual([
-    { op: 'remove', table: 'me_time', arg: { id: 'm1' } },
-    { op: 'insert', table: 'me_time', arg: [{ day: '2026-12-10', start_at: '18:00', label: 'Paseo' }] },
+    { op: 'rpc', table: 'save_me_time', arg: { p_week_start: '2026-12-07', p_items: [{ day: '2026-12-10', start_at: '18:00', label: 'Paseo' }] } },
   ]);
 });
 

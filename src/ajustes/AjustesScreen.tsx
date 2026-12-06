@@ -3,6 +3,8 @@ import type { NotifKind } from '@domain/notifications.ts';
 import type { PushState } from '../push/subscribe';
 import { InstallHint } from '../push/InstallHint';
 import { TemplateEditor, type Template } from './TemplateEditor';
+import { SupplementsCard, type NewSupplement } from './SupplementsCard';
+import type { Supplement } from '@domain/supplements.ts';
 import './ajustes.css';
 
 export interface Settings {
@@ -34,6 +36,9 @@ export interface AjustesDeps {
   subscribe(): Promise<PushState>;
   /** Vuelve a programar los avisos ya generados para que el cambio se note al momento. */
   regenerate?(): Promise<void>;
+  loadSupplements(): Promise<Supplement[]>;
+  addSupplement(s: NewSupplement): Promise<Supplement>;
+  removeSupplement(id: string): Promise<void>;
 }
 
 export const NOTIF_LABELS: { kind: NotifKind; label: string }[] = [
@@ -46,6 +51,8 @@ export const NOTIF_LABELS: { kind: NotifKind; label: string }[] = [
   { kind: 'planificar', label: 'Planificar el sábado' },
   { kind: 'batch', label: 'Batch cooking del domingo' },
   { kind: 'subir_wod', label: 'Subir los WOD' },
+  { kind: 'suplemento', label: 'Suplementos' },
+  { kind: 'semana_pendiente', label: 'Semana sin generar' },
 ];
 
 /** Postgres devuelve las horas como HH:mm:ss. */
@@ -137,6 +144,7 @@ export function AjustesScreen({ deps }: { deps: AjustesDeps }) {
   const [s, setS] = useState<Settings | null>(null);
   const [persons, setPersons] = useState<Person[]>([]);
   const [tpl, setTpl] = useState<Template>({});
+  const [supps, setSupps] = useState<Supplement[]>([]);
   const [tplStatus, setTplStatus] = useState('');
   const [name, setName] = useState('');
   const [every, setEvery] = useState('7');
@@ -144,9 +152,9 @@ export function AjustesScreen({ deps }: { deps: AjustesDeps }) {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([deps.loadSettings(), deps.loadPersons(), deps.loadTemplate()]).then(([st, ps, t]) => {
+    Promise.all([deps.loadSettings(), deps.loadPersons(), deps.loadTemplate(), deps.loadSupplements()]).then(([st, ps, t, sp]) => {
       if (!alive) return;
-      setS(normalizeSettings(st ?? DEFAULT_SETTINGS)); setPersons(ps); setTpl(t);
+      setS(normalizeSettings(st ?? DEFAULT_SETTINGS)); setPersons(ps); setTpl(t); setSupps(sp);
     });
     return () => { alive = false; };
   }, [deps]);
@@ -209,6 +217,18 @@ export function AjustesScreen({ deps }: { deps: AjustesDeps }) {
             <button type="button" className="btn" onClick={add}>Añadir</button>
           </div>
         </div>
+      </Section>
+
+      <Section title="Suplementos">
+        <SupplementsCard items={supps}
+          onAdd={async x => {
+            try { const n = await deps.addSupplement(x); setSupps(v => [...v, n]); await deps.regenerate?.(); }
+            catch (e) { setErr(`No se guardó: ${(e as Error).message}`); }
+          }}
+          onRemove={async id => {
+            try { await deps.removeSupplement(id); setSupps(v => v.filter(x => x.id !== id)); await deps.regenerate?.(); }
+            catch (e) { setErr(`No se guardó: ${(e as Error).message}`); }
+          }} />
       </Section>
 
       <Section title="Semana tipo">

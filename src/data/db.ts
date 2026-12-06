@@ -9,6 +9,8 @@ export interface DbPort {
   upsert(table: string, row: Row, onConflict?: string): Promise<Row>;
   insert(table: string, rows: Row[]): Promise<void>;
   remove(table: string, match: Row): Promise<void>;
+  /** Función SQL: se ejecuta como una sola transacción. */
+  rpc(fn: string, args: Row): Promise<Row>;
 }
 
 const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message); };
@@ -34,5 +36,9 @@ export const supabaseDb: DbPort = {
     let q = getSupabase().from(table).delete();
     for (const [k, v] of Object.entries(match)) q = q.eq(k, v);
     const { error } = await q; fail(error);
+  },
+  async rpc(fn, args) {
+    const { data, error } = await getSupabase().rpc(fn, args);
+    fail(error); return (data ?? {}) as Row;
   },
 };

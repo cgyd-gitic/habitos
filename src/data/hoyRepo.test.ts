@@ -32,6 +32,7 @@ test('aceptar un movimiento conserva los días del congreso en la semana siguien
     async upsert(_t: string, row: Record<string, unknown>) { return { id: 'plan-1', ...row }; },
     async insert(table: string, rows: Record<string, unknown>[]) { inserted.push({ table, rows }); },
     async remove() {},
+    async rpc(_fn: string, args: Record<string, unknown>) { inserted.push({ table: 'activity', rows: args.p_activities as Record<string, unknown>[] }); return { id: 'plan-1', version: 1 }; },
   };
   const own = expandCongress('2026-12-10', '2026-12-15', 'nada', false);      // empieza esta semana, acaba la siguiente
   const prev = expandCongress('2026-12-03', '2026-12-08', 'nada', false);     // empezó la semana anterior
@@ -40,4 +41,14 @@ test('aceptar un movimiento conserva los días del congreso en la semana siguien
   await acceptMove(raw as never, m as never, db);
   const days = inserted.find(c => c.table === 'activity')!.rows.filter(r => r.kind === 'congreso').map(r => String(r.day)).sort();
   expect(days).toEqual(own.map(a => a.day));
+});
+
+test('bebidas: las que tienen alcohol no hidratan y la cafeína se suma', () => {
+  const d = composeHoyData({ ...base, waterLogs: [
+    { day: '2026-12-08', ml: 100, drink: 'cafe', caffeine_mg: 80 },
+    { day: '2026-12-08', ml: 400, drink: 'batido', caffeine_mg: 0 },
+    { day: '2026-12-08', ml: 330, drink: 'cerveza', caffeine_mg: 0 },
+  ] });
+  expect(d.waterMl).toBe(500);
+  expect(d.caffeineMg).toBe(80);
 });

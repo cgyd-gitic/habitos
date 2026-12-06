@@ -11,10 +11,10 @@ export interface LoadedWeek { plan: WeekPlanRow | null; activities: Activity[]; 
 const BLOCK_KINDS: ActivityKind[] = ['cirugia', 'congreso'];
 const MAX_BLOCK_DAYS = 20; // cirugía 2 días + hasta 14 de seguimiento, con margen
 
-const toRow = (planId: string, a: Activity, sort: number): Row => ({
-  week_plan_id: planId, day: a.day, kind: a.kind,
+const toRow = (a: Activity): Row => ({
+  day: a.day, kind: a.kind,
   start_time: a.start ?? null, end_time: a.end ?? null,
-  optional: a.optional, block_id: a.blockId ?? null, details: a.details, sort,
+  optional: a.optional, block_id: a.blockId ?? null, details: a.details,
 });
 
 const fromRow = (r: Row): Activity => ({
@@ -43,23 +43,20 @@ export async function loadWeek(weekStart: string, db: DbPort = supabaseDb): Prom
   };
 }
 
-/** Reemplaza las actividades de la semana (incluidas cabeceras de bloque que empiezan en ella) y sube la versión. */
+/**
+ * Reemplaza las actividades y festivos de la semana y sube la versión, todo en una transacción (función SQL save_week):
+ * si se corta la conexión, la semana anterior queda intacta.
+ */
 export async function saveWeek(
   weekStart: string, activities: Activity[], contexts: Record<string, ContextKind>, db: DbPort = supabaseDb,
 ): Promise<WeekPlanRow> {
-  const existing = (await db.select('week_plan', { eq: { week_start: weekStart } })).find(p => p.week_start === weekStart);
-  const version = existing ? Number(existing.version) + 1 : 1;
-  const plan = (await db.upsert('week_plan', { week_start: weekStart, version }, 'user_id,week_start')) as unknown as WeekPlanRow;
-  await db.remove('activity', { week_plan_id: plan.id });
-  await db.insert('activity', activities.map((a, i) => toRow(plan.id, a, i)));
   const weekEnd = shiftDay(weekStart, 6);
-  for (let d = weekStart; d <= weekEnd; d = shiftDay(d, 1)) if (!contexts[d]) await db.remove('day_context', { day: d });
-  const ctx = Object.entries(contexts).filter(([d]) => d >= weekStart && d <= weekEnd).map(([day, kind]) => ({ day, kind }));
-  if (ctx.length) {
-    for (const c of ctx) await db.remove('day_context', { day: c.day });
-    await db.insert('day_context', ctx);
-  }
-  return plan;
+  const plan = await db.rpc('save_week', {
+    p_week_start: weekStart,
+    p_activities: activities.map(toRow),
+    p_contexts: Object.entries(contexts).filter(([d]) => d >= weekStart && d <= weekEnd).map(([day, kind]) => ({ day, kind })),
+  });
+  return plan as unknown as WeekPlanRow;
 }
 
 export async function loadTemplate(db: DbPort = supabaseDb): Promise<Record<number, Activity[]>> {
