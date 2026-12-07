@@ -11,9 +11,9 @@ Para el sueño, Sleep Cycle debe tener activada la escritura en Salud: *Sleep Cy
 
 Se generan con `node tools/build-shortcut.mjs <project-ref> atajos` y se firman en el Mac (`shortcuts sign --mode anyone`). No llevan el token: lo piden al añadirlos.
 
-1. Pasa al iPhone por AirDrop `atajos/Habitos-Salud.shortcut` (y, si quieres los entrenos, `atajos/Habitos-Entrenos.shortcut`).
+1. Pasa al iPhone por AirDrop `atajos/Habitos-Salud.shortcut`. (Los entrenos no se pueden leer con «Buscar muestras de salud»: iOS no ofrece ese tipo.)
 2. En el iPhone pulsa **Añadir atajo**. Cuando pida el token, pégalo (si lo copiaste en el Mac, se pega en el iPhone con el portapapeles compartido).
-3. Ejecútalo una vez a mano y pulsa **Permitir** en los permisos de Salud (todos) y de conexión con supabase.co. Debe salir una notificación del tipo `{"days":7,"workouts":0}`.
+3. Ejecútalo una vez a mano y pulsa **Permitir** en los permisos de Salud (todos) y de conexión con supabase.co. Debe salir una notificación con lo recibido, p. ej. `{"dias":7,"pasos":7,"sueno":2,…}`. Los últimos envíos en bruto quedan 7 días en la tabla `health_ingest_log` para poder revisarlos.
 4. Crea las automatizaciones de la sección 2.
 
 Envía una línea por dato (`q|steps|<fecha>|<valor>`, `s|…` para el sueño, `w|…` para los entrenos); el servidor junta el sueño por noche sin contar dos veces lo que registran dos aparatos a la vez.
@@ -61,8 +61,8 @@ En la app **Atajos**, pulsa **+** y nombra el atajo «Hábitos · Salud». Añad
 
 iOS no deja leer Salud con el iPhone bloqueado, así que el Atajo se lanza en momentos en que el móvil está en uso. (Las apps web añadidas a la pantalla de inicio no aparecen en «Al abrir la app».) En **Atajos → Automatización → +**, crea estas dos con **Ejecutar inmediatamente**:
 
-1. **Alarma → Al detener** la alarma de la mañana → ejecutar «Hábitos · Salud» (y «Hábitos · Entrenos»).
-2. **Cargador → Al conectarse** → ejecutar «Hábitos · Salud» (y «Hábitos · Entrenos»).
+1. **Alarma → Al detener** la alarma de la mañana → ejecutar «Hábitos · Salud».
+2. **Cargador → Al conectarse** → ejecutar «Hábitos · Salud».
 
 ## 3. Comprobar
 

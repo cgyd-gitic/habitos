@@ -36,5 +36,10 @@ Deno.serve(async (req) => {
       .upsert(workouts.map(w => ({ ...w, user_id: userId })), { onConflict: 'user_id,start_at,type' });
     if (error) return json({ error: error.message }, 500);
   }
+  if (summary) {
+    // Registro en bruto (máx. 7 días) para poder revisar lo que manda el Atajo.
+    await db.from('health_ingest_log').insert({ user_id: userId, raw: raw.slice(0, 200000), summary });
+    await db.from('health_ingest_log').delete().lt('created_at', new Date(Date.now() - 7 * 86400000).toISOString());
+  }
   return json(summary ?? { days: daily.length, workouts: workouts.length });
 });

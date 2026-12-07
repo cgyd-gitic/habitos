@@ -44,19 +44,22 @@ function tokens(parts) {
 }
 const action = (id, params) => ({ WFWorkflowActionIdentifier: id, WFWorkflowActionParameters: params });
 
-function findSamples(uuid, type, { groupByDay, limit }) {
+/** Copia exacta de la acción que crea el iPhone: filtro de tipo + «fecha de inicio en los últimos N días» + unidad. */
+function findSamples(uuid, type, { groupByDay, days, unit }) {
   return action('is.workflow.actions.filter.health.quantity', {
     UUID: uuid,
     WFContentItemFilter: {
       Value: {
         WFActionParameterFilterPrefix: 1, WFContentPredicateBoundedDate: false,
-        WFActionParameterFilterTemplates: [{ Bounded: true, Operator: 4, Property: 'Type', Removable: false, Values: { Enumeration: { Value: type, WFSerializationType: 'WFStringSubstitutableState' } } }],
+        WFActionParameterFilterTemplates: [
+          { Bounded: true, Operator: 4, Values: { Enumeration: { Value: type, WFSerializationType: 'WFStringSubstitutableState' } }, Removable: false, Property: 'Type' },
+          { Property: 'Start Date', Operator: 1001, Values: { Unit: 16, Number: String(days) }, Removable: false, Bounded: true },
+        ],
       },
       WFSerializationType: 'WFContentPredicateTableTemplate',
     },
+    ...(unit ? { WFHKSampleFilteringUnit: unit } : {}),
     ...(groupByDay ? { WFHKSampleFilteringGroupBy: 'Day', WFHKSampleFilteringFillMissing: false } : {}),
-    WFContentItemSortProperty: 'Start Date', WFContentItemSortOrder: 'Latest First',
-    WFContentItemLimitEnabled: true, WFContentItemLimitNumber: limit,
   });
 }
 /** Repetir con cada muestra → una línea de texto por muestra. Devuelve [acciones, uuid de «Resultados»]. */
@@ -107,16 +110,13 @@ function shortcut(name, blocks) {
   };
 }
 
-const q = (metric, type) => ({ type, groupByDay: true, limit: 7, line: [`q|${metric}|`, repeatItem('Start Date', true), '|', repeatItem('Value')] });
+const q = (metric, type, unit) => ({ type, unit, groupByDay: true, days: 7, line: [`q|${metric}|`, repeatItem('Start Date', true), '|', repeatItem('Value')] });
 const salud = shortcut('Hábitos · Salud', [
-  q('steps', 'Steps'), q('rhr', 'Resting Heart Rate'), q('hrv', 'Heart Rate Variability'), q('weight', 'Weight'), q('fat', 'Body Fat Percentage'),
-  { type: 'Sleep Analysis', groupByDay: false, limit: 60, line: ['s|', repeatItem('Start Date', true), '|', repeatItem('End Date', true), '|', repeatItem('Value')] },
+  q('steps', 'Steps', 'count'), q('rhr', 'Resting Heart Rate', 'count/min'), q('hrv', 'Heart Rate Variability'), q('weight', 'Weight', 'kg'), q('fat', 'Body Fat Percentage'),
+  { type: 'Sleep', groupByDay: false, days: 2, line: ['s|', repeatItem('Start Date', true), '|', repeatItem('End Date', true), '|', repeatItem('Value')] },
 ]);
-const entrenos = shortcut('Hábitos · Entrenos', [
-  { type: 'Workouts', groupByDay: false, limit: 20, line: ['w|', repeatItem('Start Date', true), '|', repeatItem('End Date', true), '|', repeatItem('Name')] },
-]);
+// Entrenos: «Buscar muestras de salud» no ofrece el tipo Entrenamientos en iOS; se dejan para otra vía.
 
 mkdirSync(outDir, { recursive: true });
 writeFileSync(`${outDir}/Habitos-Salud.xml.plist`, doc(salud));
-writeFileSync(`${outDir}/Habitos-Entrenos.xml.plist`, doc(entrenos));
 console.log('ok', outDir);
