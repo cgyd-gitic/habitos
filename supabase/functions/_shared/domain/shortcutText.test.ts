@@ -38,3 +38,29 @@ test('valores vacíos o con unidad no rompen nada', () => {
   const p = parseShortcutText('q|hrv|2026-12-06T00:00:00+01:00|\nq|rhr|2026-12-06T00:00:00+01:00|51 lpm\nq|weight|fecha-mala|78');
   expect(p.days).toEqual([{ day: '2026-12-06', rhr: 51 }]);
 });
+
+test('descarta valores imposibles (señal de que el filtro de tipo del Atajo falló)', () => {
+  const p = parseShortcutText([
+    'q|rhr|2026-12-06T00:00:00+01:00|16', 'q|hrv|2026-12-06T00:00:00+01:00|1200', 'q|weight|2026-12-06T00:00:00+01:00|16',
+    'q|fat|2026-12-06T00:00:00+01:00|85', 'q|steps|2026-12-06T00:00:00+01:00|85',
+  ].join('\n'));
+  expect(p.days).toEqual([{ day: '2026-12-06', steps: 85 }]);
+});
+
+test('el sueño también se entiende con códigos numéricos de Salud (0 en cama, 2 despierto, resto dormido)', () => {
+  const p = parseShortcutText([
+    's|2026-12-05T23:00:00+01:00|2026-12-06T05:00:00+01:00|3',
+    's|2026-12-06T05:00:00+01:00|2026-12-06T05:30:00+01:00|2',
+    's|2026-12-05T22:30:00+01:00|2026-12-06T06:00:00+01:00|0',
+  ].join('\n'));
+  expect(p.days).toEqual([{ day: '2026-12-06', sleepMin: 360 }]);
+});
+
+test('un entreno cuyo tipo es solo un número no es un entreno', () => {
+  expect(parseShortcutText('w|2026-12-06T07:00:00+01:00|2026-12-06T08:00:00+01:00|16').workouts).toEqual([]);
+});
+
+test('resumen por dato para la notificación del Atajo', async () => {
+  const { summarize } = await import('./shortcutText.ts');
+  expect(summarize(parseShortcutText(TXT))).toEqual({ dias: 2, pasos: 2, sueno: 1, fcReposo: 1, vfc: 1, peso: 1, grasa: 1, entrenos: 1 });
+});

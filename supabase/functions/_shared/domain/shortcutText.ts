@@ -22,8 +22,12 @@ function parseNum(raw: string, integer: boolean): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-const NOT_ASLEEP = /in ?bed|en (la )?cama|awake|despiert/i;
-const IN_BED = /in ?bed|en (la )?cama/i;
+// Salud puede dar el estado como texto («Dormido», «In Bed») o como código: 0 en cama, 2 despierto, 1/3/4/5 dormido.
+const NOT_ASLEEP = /in ?bed|en (la )?cama|awake|despiert|^\s*[02]\s*$/i;
+const IN_BED = /in ?bed|en (la )?cama|^\s*0\s*$/i;
+
+/** Rangos posibles en un adulto: fuera de ellos el dato está mal (p. ej. el Atajo mezcló tipos). */
+const RANGE: Record<Metric, [number, number]> = { steps: [1, 100000], rhr: [30, 120], hrv: [5, 300], weight: [30, 250], fat: [3, 60] };
 
 /** Minutos cubiertos por la unión de intervalos (dos fuentes que se solapan no cuentan doble). */
 function unionMinutes(iv: [number, number][]): number {
@@ -61,7 +65,7 @@ export function parseShortcutText(text: string): ShortcutPayload {
       else if (!NOT_ASLEEP.test(state)) push(asleep, day, [a, b] as [number, number]);
     } else if (p[0] === 'w' && p.length >= 4) {
       const a = time(p[1]), b = time(p[2]); const type = p.slice(3).join('|').trim().slice(0, 60);
-      if (a === null || b === null || b <= a || !type) continue;
+      if (a === null || b === null || b <= a || !type || /^[\d.,\s]+$/.test(type)) continue;
       workouts.push({ start: p[1].trim(), end: p[2].trim(), type });
     }
   }
@@ -72,6 +76,7 @@ export function parseShortcutText(text: string): ShortcutPayload {
     for (const [metric, xs] of vals.get(day) ?? []) {
       let v = metric === 'steps' ? Math.max(...xs) : xs.reduce((s, x) => s + x, 0) / xs.length;
       if (metric === 'fat' && v <= 1) v *= 100; // Salud guarda la grasa como fracción
+      if (v < RANGE[metric][0] || v > RANGE[metric][1]) continue;
       d[FIELD[metric]] = metric === 'steps' ? Math.round(v) : Math.round(v * 10) / 10;
     }
     const sl = asleep.get(day)?.length ? unionMinutes(asleep.get(day)!) : inBed.get(day)?.length ? unionMinutes(inBed.get(day)!) : 0;
@@ -79,4 +84,10 @@ export function parseShortcutText(text: string): ShortcutPayload {
     return d;
   });
   return { days: out, workouts };
+}
+
+/** Cuántos datos de cada tipo llegaron: se devuelve al Atajo para que la notificación sirva de comprobación. */
+export function summarize(p: ShortcutPayload) {
+  const n = (k: keyof Day) => p.days.filter(d => d[k] !== undefined).length;
+  return { dias: p.days.length, pasos: n('steps'), sueno: n('sleepMin'), fcReposo: n('rhr'), vfc: n('hrvMs'), peso: n('weightKg'), grasa: n('fatPct'), entrenos: p.workouts.length };
 }

@@ -1,7 +1,7 @@
 // Recibe los datos de Apple Salud enviados por el Atajo de iOS.
 import { HealthPayloadSchema, normalizeHealth, safeEqual } from '../_shared/domain/health.ts';
 import { admin, json } from '../_shared/admin.ts';
-import { parseShortcutText } from '../_shared/domain/shortcutText.ts';
+import { parseShortcutText, summarize } from '../_shared/domain/shortcutText.ts';
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
@@ -10,11 +10,14 @@ Deno.serve(async (req) => {
 
   // JSON (formato antiguo) o líneas de texto del Atajo ya hecho (q|…, s|…, w|…).
   let body: unknown;
+  let summary: ReturnType<typeof summarize> | null = null;
   const raw = await req.text();
   if (raw.trimStart().startsWith('{')) {
     try { body = JSON.parse(raw); } catch { return json({ error: 'json inválido' }, 400); }
   } else {
-    body = parseShortcutText(raw);
+    const parsedText = parseShortcutText(raw);
+    summary = summarize(parsedText);
+    body = parsedText;
   }
   const parsed = HealthPayloadSchema.safeParse(body);
   if (!parsed.success) return json({ error: 'payload inválido', issues: parsed.error.issues.slice(0, 5) }, 400);
@@ -33,5 +36,5 @@ Deno.serve(async (req) => {
       .upsert(workouts.map(w => ({ ...w, user_id: userId })), { onConflict: 'user_id,start_at,type' });
     if (error) return json({ error: error.message }, 500);
   }
-  return json({ days: daily.length, workouts: workouts.length });
+  return json(summary ?? { days: daily.length, workouts: workouts.length });
 });

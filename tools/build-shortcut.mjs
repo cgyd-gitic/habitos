@@ -50,7 +50,7 @@ function findSamples(uuid, type, { groupByDay, limit }) {
     WFContentItemFilter: {
       Value: {
         WFActionParameterFilterPrefix: 1, WFContentPredicateBoundedDate: false,
-        WFActionParameterFilterTemplates: [{ Bounded: true, Operator: 4, Property: 'Type', Removable: false, Values: { Enumeration: type } }],
+        WFActionParameterFilterTemplates: [{ Bounded: true, Operator: 4, Property: 'Type', Removable: false, Values: { Enumeration: { Value: type, WFSerializationType: 'WFStringSubstitutableState' } } }],
       },
       WFSerializationType: 'WFContentPredicateTableTemplate',
     },
@@ -113,7 +113,7 @@ const salud = shortcut('Hábitos · Salud', [
   { type: 'Sleep Analysis', groupByDay: false, limit: 60, line: ['s|', repeatItem('Start Date', true), '|', repeatItem('End Date', true), '|', repeatItem('Value')] },
 ]);
 const entrenos = shortcut('Hábitos · Entrenos', [
-  { type: 'Workouts', groupByDay: false, limit: 20, line: ['w|', repeatItem('Start Date', true), '|', repeatItem('End Date', true), '|', repeatItem('Value')] },
+  { type: 'Workouts', groupByDay: false, limit: 20, line: ['w|', repeatItem('Start Date', true), '|', repeatItem('End Date', true), '|', repeatItem('Name')] },
 ]);
 
 mkdirSync(outDir, { recursive: true });
