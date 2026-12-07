@@ -8,7 +8,7 @@ export interface Drink { id: string; label: string; ml: number; caffeineMg: numb
 export const DRINKS: Drink[] = [
   { id: 'agua', label: 'Agua', ml: 250, caffeineMg: 0, hydrates: true },
   { id: 'cafe', label: 'Café', ml: 100, caffeineMg: 80, hydrates: true },
-  { id: 'cafe_leche', label: 'Café con leche sin lactosa', ml: 200, caffeineMg: 80, hydrates: true },
+  { id: 'cafe_leche', label: 'Café con leche', ml: 200, caffeineMg: 80, hydrates: true },
   { id: 'descafeinado', label: 'Descafeinado', ml: 150, caffeineMg: 3, hydrates: true },
   { id: 'te', label: 'Té', ml: 250, caffeineMg: 40, hydrates: true },
   { id: 'infusion', label: 'Infusión', ml: 250, caffeineMg: 0, hydrates: true },

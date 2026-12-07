@@ -92,4 +92,4 @@ La app aprende de tus propios datos (últimos 90 días, calculado en el móvil; 
 | `supabase/functions/_shared/domain/` | lógica pura compartida (semana, avisos, salud, Hoy) con tests |
 | `supabase/functions/` | Edge Functions: `ingest-health`, `generate-week`, `push-dispatch`, `snooze` |
 | `supabase/migrations/` | esquema y RLS |
-| `docs/` | diseño, plan, guía del Atajo y bocetos |
+| `docs/` | guías del Atajo de Salud y de Claude |

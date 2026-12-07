@@ -13,7 +13,7 @@ test('una persona se recuerda el día en que le toca, no el lunes', () => {
 });
 
 test('como mucho un recordatorio cada 3 días por persona', () => {
-  const n = planWeek({ ...base, persons: [{ id: 'p1', name: 'Marc', every_days: 2 }] });
+  const n = planWeek({ ...base, persons: [{ id: 'p1', name: 'Luis', every_days: 2 }] });
   expect(personDays(n)).toEqual(['2026-12-07', '2026-12-10', '2026-12-13']);
 });
 

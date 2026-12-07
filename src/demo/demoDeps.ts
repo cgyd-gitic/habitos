@@ -109,7 +109,7 @@ export const demoHoySource: HoySource = {
       healthDays: demoHealth(day),
       workouts: [{ start_at: `${day}T09:12:00.000Z`, end_at: `${day}T10:05:00.000Z`, type: 'HIIT', avg_hr: 138, source: 'Polar' }],
       waterLogs: water.filter(w => w.day === day),
-      persons: [{ id: 'p1', name: 'Mamá', every_days: 5 }, { id: 'p2', name: 'Marc', every_days: 10 }],
+      persons: [{ id: 'p1', name: 'Mamá', every_days: 5 }, { id: 'p2', name: 'Luis', every_days: 10 }],
       contacts: [{ person_id: 'p1', at: `${shiftDay(day, -6)}T18:00:00Z` }, { person_id: 'p2', at: `${shiftDay(day, -3)}T18:00:00Z` }, ...contacts],
       meTime: (store.meTime.get(ws) ?? []).map(m => ({ day: m.day, start: m.start, label: m.label })),
       fallbackWeightKg: 78,
@@ -125,7 +125,7 @@ export const demoHoySource: HoySource = {
 let demoSettings: Settings | null = { ...DEFAULT_SETTINGS, sex: 'm', height_cm: 178, fallback_weight_kg: 78 };
 let demoTemplate: Record<number, Activity[]> = USER_TEMPLATE;
 let demoSupps: Supplement[] = [{ id: 'sup1', name: 'Creatina monohidrato', dose: '5 g', moment: 'post_entreno', active: true }];
-let demoPersons: Person[] = [{ id: 'p1', name: 'Mamá', every_days: 5 }, { id: 'p2', name: 'Marc', every_days: 10 }];
+let demoPersons: Person[] = [{ id: 'p1', name: 'Mamá', every_days: 5 }, { id: 'p2', name: 'Luis', every_days: 10 }];
 
 export const demoAjustesDeps: AjustesDeps = {
   async loadSettings() { return demoSettings; },

@@ -11,7 +11,7 @@ export const MOMENT_LABELS: Record<SupplementMoment, string> = {
 /** Sugerencias del diseño §8.2 (información con evidencia, no prescripción). */
 export const SUGGESTIONS: (NewSupplement & { why: string })[] = [
   { name: 'Creatina monohidrato', dose: '3–5 g', moment: 'post_entreno', why: 'fuerza y masa muscular · evidencia sólida' },
-  { name: 'Omega-3 (algas o pescado)', dose: '1–2 g EPA+DHA', moment: 'comida', why: 'comes poco pescado · evidencia moderada' },
+  { name: 'Omega-3 (algas o pescado)', dose: '1–2 g EPA+DHA', moment: 'comida', why: 'si comes poco pescado · evidencia moderada' },
   { name: 'Vitamina D3', dose: '1000–2000 UI', moment: 'comida', why: 'solo si la analítica sale baja' },
   { name: 'Psyllium', dose: '5–10 g', moment: 'cena', why: 'tránsito intestinal · evidencia moderada' },
   { name: 'Magnesio glicinato', dose: '200–400 mg', moment: 'dormir', why: 'sueño si la ingesta es baja · evidencia limitada' },

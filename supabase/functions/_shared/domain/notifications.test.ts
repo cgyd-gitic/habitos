@@ -69,11 +69,11 @@ test('nada entre 22:00 y 06:15 en día normal', () => {
 });
 
 test('persona: un aviso a las 18:30 en día de trabajo y 12:30 en día libre', () => {
-  const extras = { ...NO_EXTRAS, personsDue: [{ id: 'a', name: 'Marc' }, { id: 'b', name: 'Mamá' }] };
+  const extras = { ...NO_EXTRAS, personsDue: [{ id: 'a', name: 'Luis' }, { id: 'b', name: 'Mamá' }] };
   const w = planDay('2026-12-07', TRABAJO_DAY, undefined, 80, S, extras).filter(x => x.kind === 'persona');
   expect(w).toHaveLength(1);
   expect(toMadridHHmm(w[0].fireAt)).toBe('18:30');
-  expect(w[0].body).toContain('Marc');
+  expect(w[0].body).toContain('Luis');
   const f = planDay('2026-12-13', FREE_DAY, undefined, 80, S, extras).filter(x => x.kind === 'persona');
   expect(toMadridHHmm(f[0].fireAt)).toBe('12:30');
 });

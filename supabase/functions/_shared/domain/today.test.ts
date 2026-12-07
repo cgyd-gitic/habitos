@@ -28,9 +28,9 @@ test('dos entrenos planificados: cada entreno se empareja con el más cercano', 
 });
 
 test('persona vencida y nunca contactada', () => {
-  const r = personsDue([{ id: 'a', name: 'Mamá', every_days: 5 }, { id: 'b', name: 'Marc', every_days: 7 }],
+  const r = personsDue([{ id: 'a', name: 'Mamá', every_days: 5 }, { id: 'b', name: 'Luis', every_days: 7 }],
     [{ person_id: 'a', at: '2026-12-01T18:00:00Z' }], '2026-12-07');
-  expect(r.map(x => [x.name, x.daysSince])).toEqual([['Marc', null], ['Mamá', 6]]);
+  expect(r.map(x => [x.name, x.daysSince])).toEqual([['Luis', null], ['Mamá', 6]]);
 });
 test('persona contactada hace poco no está vencida', () =>
   expect(personsDue([{ id: 'a', name: 'Mamá', every_days: 5 }], [{ person_id: 'a', at: '2026-12-05T18:00:00Z' }], '2026-12-07')).toEqual([]));

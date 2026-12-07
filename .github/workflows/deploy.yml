@@ -19,10 +19,11 @@ jobs:
       - run: npx vitest run
       - run: npm run build
         env:
-          BASE_PATH: /habitos/
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
+          # Valores públicos (van dentro de la app publicada). Nada secreto aquí.
+          BASE_PATH: /habitos-app/
+          VITE_SUPABASE_URL: https://sntoklxdqqltmvnyjucs.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_9GAtfC3osJ0mxgxLZw-o0w_bNxdRolA
+          VITE_VAPID_PUBLIC_KEY: BJU6OON-etYnTONMqBuO10RfD2Ld7L-7k7wiPIn2H9t7n4XFhy0UX3DXU0eDrTGqleJsOniJ2Mp6xr79kVvcRNQ
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
   deploy:
