@@ -4,6 +4,7 @@ import { DRINKS, drinkById, hydrationMl } from '@domain/drinks.ts';
 import { supplementsForDay, type Supplement } from '@domain/supplements.ts';
 import { weightTrend } from '@domain/weightTrend.ts';
 import { readiness } from '@domain/patterns.ts';
+import { bmrKcal, dailyEnergy } from '@domain/energy.ts';
 import { dailySeries, todayActivity, weeklyWeightMeans } from '@domain/healthSeries.ts';
 import { buildWeek, classifyDay, composeWeekActs, ownBlocksOf, shiftDay } from '@domain/week.ts';
 import { trainingMinutes, waterTargetMl } from '@domain/notifications.ts';
@@ -21,6 +22,7 @@ export interface HoyRaw {
   meTime: { day: string; start: string; label: string }[]; fallbackWeightKg: number;
   supplements?: Supplement[]; supplementLogs?: { supplement_id: string; day: string }[];
   wake?: string; disconnect?: string;
+  profile?: { sex: 'm' | 'f' | null; heightCm: number | null; birthYear: number | null };
 }
 
 export const weekStartOf = (day: string) => format(startOfWeek(parseISO(day), { weekStartsOn: 1 }), 'yyyy-MM-dd');
@@ -49,6 +51,11 @@ export function composeHoyData(r: HoyRaw): HoyData {
     supplements: supplementsForDay(r.supplements ?? [], today, r.wake ?? '06:15', r.disconnect ?? '22:00', r.supplementLogs ?? [], r.day),
     weight: weightTrend(r.healthDays, r.day),
     readiness: readiness(r.healthDays, r.day),
+    energy: r.profile ? (() => {
+      const todayRow = r.healthDays.find(h => h.day === r.day);
+      const bmr = bmrKcal({ sex: r.profile.sex, weightKg: weight, heightCm: r.profile.heightCm, age: r.profile.birthYear ? Number(r.day.slice(0, 4)) - r.profile.birthYear : null });
+      return dailyEnergy({ bmr, activeKcal: todayRow?.active_kcal, steps: todayRow?.steps, weightKg: weight });
+    })() : undefined,
     charts: {
       steps: dailySeries(r.healthDays, r.day, 'steps', 7),
       sleep: dailySeries(r.healthDays, r.day, 'sleep_min', 7),
@@ -82,6 +89,11 @@ export async function loadHoyRaw(day: string, db: DbPort = supabaseDb): Promise<
     supplementLogs: supplementLogs as unknown as { supplement_id: string; day: string }[],
     wake: typeof settings[0]?.wake_time === 'string' ? String(settings[0].wake_time).slice(0, 5) : undefined,
     disconnect: typeof settings[0]?.disconnect_time === 'string' ? String(settings[0].disconnect_time).slice(0, 5) : undefined,
+    profile: {
+      sex: settings[0]?.sex === 'm' || settings[0]?.sex === 'f' ? settings[0].sex : null,
+      heightCm: settings[0]?.height_cm != null ? Number(settings[0].height_cm) : null,
+      birthYear: settings[0]?.birth_year != null ? Number(settings[0].birth_year) : null,
+    },
   };
 }
 

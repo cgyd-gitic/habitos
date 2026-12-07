@@ -15,3 +15,7 @@ verify_jwt = false
 [functions.generate-week]
 import_map = "./functions/deno.json"
 verify_jwt = true
+
+[functions.ask-claude]
+import_map = "./functions/deno.json"
+verify_jwt = true

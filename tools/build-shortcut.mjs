@@ -112,7 +112,7 @@ function shortcut(name, blocks) {
 
 const q = (metric, type, unit) => ({ type, unit, groupByDay: true, days: 7, line: [`q|${metric}|`, repeatItem('Start Date', true), '|', repeatItem('Value')] });
 const salud = shortcut('Hábitos · Salud', [
-  q('steps', 'Steps', 'count'), q('rhr', 'Resting Heart Rate', 'count/min'), q('hrv', 'Heart Rate Variability'), q('weight', 'Weight', 'kg'), q('fat', 'Body Fat Percentage'),
+  q('steps', 'Steps', 'count'), q('rhr', 'Resting Heart Rate', 'count/min'), q('hrv', 'Heart Rate Variability'), q('weight', 'Weight', 'kg'), q('fat', 'Body Fat Percentage'), q('active', 'Active Energy', 'kcal'), q('exercise', 'Exercise Time', 'min'),
   { type: 'Sleep', groupByDay: false, days: 2, line: ['s|', repeatItem('Start Date', true), '|', repeatItem('End Date', true), '|', repeatItem('Value')] },
 ]);
 // Entrenos: «Buscar muestras de salud» no ofrece el tipo Entrenamientos en iOS; se dejan para otra vía.

@@ -133,6 +133,14 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
         const { error } = await getSupabase().functions.invoke('snooze', { body: {} });
         if (error) throw new Error(error.message);
       },
+      async ask(question) {
+        const { data, error } = await getSupabase().functions.invoke('ask-claude', { body: { question } });
+        if (error) {
+          const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+          throw new Error(body?.error ?? error.message);
+        }
+        return String(data?.answer ?? '');
+      },
     },
     ajustes: {
       ...ajustesRepo(db), pushState, subscribe,

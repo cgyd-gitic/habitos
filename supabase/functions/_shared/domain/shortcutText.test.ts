@@ -62,5 +62,15 @@ test('un entreno cuyo tipo es solo un número no es un entreno', () => {
 
 test('resumen por dato para la notificación del Atajo', async () => {
   const { summarize } = await import('./shortcutText.ts');
-  expect(summarize(parseShortcutText(TXT))).toEqual({ dias: 2, pasos: 2, sueno: 1, fcReposo: 1, vfc: 1, peso: 1, grasa: 1, entrenos: 1 });
+  expect(summarize(parseShortcutText(TXT))).toEqual({ dias: 2, pasos: 2, sueno: 1, fcReposo: 1, vfc: 1, peso: 1, grasa: 1, energiaActiva: 0, ejercicio: 0, entrenos: 1 });
+});
+
+test('energía activa y minutos de ejercicio por día', () => {
+  const p = parseShortcutText('q|steps|2026-12-06T00:00:00+01:00|12000\nq|active|2026-12-06T06:30:00+01:00|642,5\nq|exercise|2026-12-06T07:00:00+01:00|58');
+  expect(p.days).toEqual([{ day: '2026-12-06', steps: 12000, activeKcal: 642.5, exerciseMin: 58 }]);
+});
+
+test('si un dato vale exactamente lo mismo que los pasos, es que el Atajo devolvió pasos: se descarta', () => {
+  const p = parseShortcutText('q|steps|2026-12-06T00:00:00+01:00|2698\nq|active|2026-12-06T00:00:00+01:00|2698\nq|hrv|2026-12-06T00:00:00+01:00|45');
+  expect(p.days).toEqual([{ day: '2026-12-06', steps: 2698, hrvMs: 45 }]);
 });

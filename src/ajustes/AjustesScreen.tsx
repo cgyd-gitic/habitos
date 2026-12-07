@@ -12,6 +12,7 @@ export interface Settings {
   sex: 'm' | 'f' | null;
   height_cm: number | null;
   fallback_weight_kg: number | null;
+  birth_year?: number | null;
   wake_time: string;
   disconnect_time: string;
   work_start: string;
@@ -65,6 +66,7 @@ export const normalizeSettings = (s: Settings): Settings => ({
   work_start: s.work_start.slice(0, 5), work_end: s.work_end.slice(0, 5),
   height_cm: s.height_cm == null ? null : Number(s.height_cm),
   fallback_weight_kg: s.fallback_weight_kg == null ? null : Number(s.fallback_weight_kg),
+  birth_year: s.birth_year == null ? null : Number(s.birth_year),
   rules: s.rules ?? {},
 });
 
@@ -82,6 +84,21 @@ export function Switch({ label, checked, onChange }: { label: string; checked: b
       <button type="button" role="switch" aria-checked={checked} aria-label={label} className="switch" onClick={() => onChange(!checked)}>
         <i />
       </button>
+    </div>
+  );
+}
+
+function YearField({ value, onCommit }: { value: number | null | undefined; onCommit: (v: number | null) => void }) {
+  const [v, setV] = useState(value ? String(value) : '');
+  useEffect(() => setV(value ? String(value) : ''), [value]);
+  return (
+    <div className="line">
+      <label htmlFor="birth-year">Año de nacimiento</label>
+      <input id="birth-year" className="field narrow" inputMode="numeric" maxLength={4} value={v} onChange={e => setV(e.target.value.replace(/\D/g, ''))}
+        onBlur={() => {
+          const n = v ? Number(v) : null;
+          if (n === null || (n >= 1920 && n <= 2015)) { if (n !== (value ?? null)) onCommit(n); } else setV(value ? String(value) : '');
+        }} />
     </div>
   );
 }
@@ -186,6 +203,13 @@ export function AjustesScreen({ deps }: { deps: AjustesDeps }) {
       <div className="eyebrow"><a href="#/hoy">‹ Hoy</a></div>
       <h1 className="title">Ajustes</h1>
       {err && <p className="p err" role="alert">{err}</p>}
+
+      <Section title="Perfil">
+        <div className="card">
+          <YearField value={s.birth_year} onCommit={v => update({ birth_year: v })} />
+          <p className="muted" style={{ marginTop: 6 }}>Con el sexo, la altura y el peso sirve para estimar tu gasto diario aproximado.</p>
+        </div>
+      </Section>
 
       <Section title="Horario">
         <div className="card">

@@ -5,10 +5,10 @@
  *   w|<inicio ISO>|<fin ISO>|<tipo>        entrenos
  * Las líneas que no se entienden se ignoran.
  */
-type Day = { day: string; steps?: number; sleepMin?: number; rhr?: number; hrvMs?: number; weightKg?: number; fatPct?: number };
+type Day = { day: string; steps?: number; sleepMin?: number; rhr?: number; hrvMs?: number; weightKg?: number; fatPct?: number; activeKcal?: number; exerciseMin?: number };
 export interface ShortcutPayload { days: Day[]; workouts: { start: string; end: string; type: string }[] }
 
-const FIELD = { steps: 'steps', rhr: 'rhr', hrv: 'hrvMs', weight: 'weightKg', fat: 'fatPct' } as const;
+const FIELD = { steps: 'steps', rhr: 'rhr', hrv: 'hrvMs', weight: 'weightKg', fat: 'fatPct', active: 'activeKcal', exercise: 'exerciseMin' } as const;
 type Metric = keyof typeof FIELD;
 
 const madridDay = (ms: number) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
@@ -27,7 +27,7 @@ const NOT_ASLEEP = /in ?bed|en (la )?cama|awake|despiert|^\s*[02]\s*$/i;
 const IN_BED = /in ?bed|en (la )?cama|^\s*0\s*$/i;
 
 /** Rangos posibles en un adulto: fuera de ellos el dato está mal (p. ej. el Atajo mezcló tipos). */
-const RANGE: Record<Metric, [number, number]> = { steps: [1, 100000], rhr: [30, 120], hrv: [5, 300], weight: [30, 250], fat: [3, 60] };
+const RANGE: Record<Metric, [number, number]> = { steps: [1, 100000], rhr: [30, 120], hrv: [5, 300], weight: [30, 250], fat: [3, 60], active: [1, 6000], exercise: [1, 600] };
 
 /** Minutos cubiertos por la unión de intervalos (dos fuentes que se solapan no cuentan doble). */
 function unionMinutes(iv: [number, number][]): number {
@@ -77,6 +77,9 @@ export function parseShortcutText(text: string): ShortcutPayload {
       let v = metric === 'steps' ? Math.max(...xs) : xs.reduce((s, x) => s + x, 0) / xs.length;
       if (metric === 'fat' && v <= 1) v *= 100; // Salud guarda la grasa como fracción
       if (v < RANGE[metric][0] || v > RANGE[metric][1]) continue;
+      // Un tipo inválido en el Atajo devuelve Pasos sin avisar: si coincide exactamente con los pasos del día, se descarta.
+      const steps = vals.get(day)?.get('steps');
+      if (metric !== 'steps' && steps?.length && steps.includes(xs[0]) && xs.length === 1) continue;
       d[FIELD[metric]] = metric === 'steps' ? Math.round(v) : Math.round(v * 10) / 10;
     }
     const sl = asleep.get(day)?.length ? unionMinutes(asleep.get(day)!) : inBed.get(day)?.length ? unionMinutes(inBed.get(day)!) : 0;
@@ -89,5 +92,5 @@ export function parseShortcutText(text: string): ShortcutPayload {
 /** Cuántos datos de cada tipo llegaron: se devuelve al Atajo para que la notificación sirva de comprobación. */
 export function summarize(p: ShortcutPayload) {
   const n = (k: keyof Day) => p.days.filter(d => d[k] !== undefined).length;
-  return { dias: p.days.length, pasos: n('steps'), sueno: n('sleepMin'), fcReposo: n('rhr'), vfc: n('hrvMs'), peso: n('weightKg'), grasa: n('fatPct'), entrenos: p.workouts.length };
+  return { dias: p.days.length, pasos: n('steps'), sueno: n('sleepMin'), fcReposo: n('rhr'), vfc: n('hrvMs'), peso: n('weightKg'), grasa: n('fatPct'), energiaActiva: n('activeKcal'), ejercicio: n('exerciseMin'), entrenos: p.workouts.length };
 }

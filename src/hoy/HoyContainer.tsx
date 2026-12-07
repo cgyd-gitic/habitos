@@ -11,6 +11,7 @@ export interface HoySource {
   markSupplement(day: string, supplementId: string): Promise<void>;
   markContacted(personId: string): Promise<void>;
   snooze?(): Promise<void>;
+  ask?(question: string): Promise<string>;
 }
 
 export function HoyContainer({ source, day = format(new Date(), 'yyyy-MM-dd') }: { source: HoySource; day?: string }) {
@@ -33,6 +34,7 @@ export function HoyContainer({ source, day = format(new Date(), 'yyyy-MM-dd') }:
       markSupplement: id => source.markSupplement(day, id),
       markContacted: id => source.markContacted(id),
       snooze: source.snooze ? () => source.snooze!() : undefined,
+      ask: source.ask ? q => source.ask!(q) : undefined,
     }} />
   );
 }

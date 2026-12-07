@@ -63,7 +63,8 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 3. Completa el primer uso (perfil, semana tipo, avisos, Salud) y permite las notificaciones.
 4. Si algún día dejan de llegar avisos, abre la app: vuelve a registrar el dispositivo sola.
 5. Crea el Atajo de Salud siguiendo [docs/atajo-salud.md](docs/atajo-salud.md) con tu `HEALTH_INGEST_TOKEN`; ejecútalo y comprueba que Hoy muestra el sueño.
-6. El sábado, en **Semana**, coloca las actividades y pulsa **Generar semana →**.
+6. (Opcional) Activa «Pregunta a Claude» siguiendo [docs/claude.md](docs/claude.md): guarda tu `ANTHROPIC_API_KEY` como secreto de Supabase.
+7. El sábado, en **Semana**, coloca las actividades y pulsa **Generar semana →**.
 
 ## Uso semanal
 

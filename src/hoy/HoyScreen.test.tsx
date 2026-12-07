@@ -134,3 +134,25 @@ test('mientras aprende tu nivel, dice cuántos días lleva', () => {
   renderHoy({ readiness: { status: 'faltan_datos', hrvDelta: null, rhrDelta: null, baselineDays: 3 } });
   expect(screen.getByText(/Aprendiendo tu nivel: 3 de 7 días con VFC/)).toBeVisible();
 });
+
+test('muestra el gasto aproximado del día', () => {
+  renderHoy({ charts: CHARTS, energy: { bmr: 1743, active: 600, source: 'salud', total: 2517 } });
+  expect(screen.getByText(/Gasto aproximado/)).toBeVisible();
+  expect(screen.getByText(/2517 kcal|2\.517 kcal/)).toBeVisible();
+  expect(screen.getByText(/basal 1743|basal 1\.743/)).toBeVisible();
+});
+
+test('sin perfil completo explica qué falta para el gasto', () => {
+  renderHoy({ charts: CHARTS, energy: null });
+  expect(screen.getByText(/Para estimar el gasto/)).toBeVisible();
+});
+
+test('la tarjeta de Claude aparece solo si hay deps.ask', () => {
+  renderHoy();
+  expect(screen.queryByLabelText('Pregunta a Claude')).toBeNull();
+});
+
+test('con deps.ask se ve la tarjeta de Claude', () => {
+  renderHoy({ ask: vi.fn() });
+  expect(screen.getByLabelText('Pregunta a Claude')).toBeInTheDocument();
+});

@@ -151,3 +151,12 @@ test('sin Supabase (demo) no hay tarjeta de contraseña', async () => {
   await screen.findByText('Ajustes');
   expect(screen.queryByRole('button', { name: 'Guardar contraseña' })).toBeNull();
 });
+
+test('el año de nacimiento se guarda al salir del campo (para el gasto aproximado)', async () => {
+  const saveSettings = vi.fn(async () => {});
+  renderAjustes({ saveSettings });
+  const f = await screen.findByLabelText('Año de nacimiento');
+  await userEvent.type(f, '1990');
+  await userEvent.tab();
+  expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ birth_year: 1990 }));
+});

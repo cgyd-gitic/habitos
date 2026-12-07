@@ -86,3 +86,9 @@ test('Hoy calcula la recuperación frente a tu línea base', () => {
     .concat([{ day: '2026-12-08', hrv_ms: 40, rhr: 52 }]);
   expect(composeHoyData({ ...base, healthDays: days as never }).readiness).toMatchObject({ status: 'baja', hrvDelta: -15 });
 });
+
+test('Hoy calcula el gasto aproximado con el perfil y la energía activa de Salud', () => {
+  const d = composeHoyData({ ...base, profile: { sex: 'm', heightCm: 178, birthYear: 1991 },
+    healthDays: [{ day: '2026-12-08', steps: 9000, active_kcal: 600 }, { day: '2026-12-01', weight_kg: 80 }] as never });
+  expect(d.energy).toEqual({ bmr: 1743, active: 600, source: 'salud', total: 2517 });
+});

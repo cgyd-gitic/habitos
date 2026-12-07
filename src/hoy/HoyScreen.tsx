@@ -10,6 +10,8 @@ import { DRINKS, CAFFEINE_CUTOFF, CAFFEINE_MAX_MG, hydrationMl, type Drink } fro
 import type { WeightTrend } from '@domain/weightTrend.ts';
 import type { Point } from '@domain/healthSeries.ts';
 import type { Readiness } from '@domain/patterns.ts';
+import type { DailyEnergy } from '@domain/energy.ts';
+import { AskClaudeCard } from './AskClaudeCard';
 import { Activity as ActivityIcon, BatteryLow, BatteryFull, BatteryMedium, BellOff, Droplets, HeartPulse, Moon, Pill, Scale, Users, Watch, type LucideIcon } from 'lucide-react';
 import { chipLabel } from '../semana/DayRow';
 import { BarChart, LineChart, dayLabel, longDay } from './charts';
@@ -26,6 +28,8 @@ export interface HoyData {
   balance: { workHours: number; otherHours: number };
   charts?: HoyCharts;
   readiness?: Readiness;
+  /** null = falta perfil; undefined = no aplica (demo antigua, tests). */
+  energy?: DailyEnergy | null;
 }
 export interface HoyCharts {
   steps: Point[]; sleep: Point[]; rhr: Point[]; hrv: Point[];
@@ -39,6 +43,8 @@ export interface HoyDeps {
   markContacted(personId: string): void | Promise<void>;
   /** Silencia agua y comida 4 h (en iPhone los avisos no muestran el botón). */
   snooze?(): Promise<void>;
+  /** Pregunta a Claude (función ask-claude). */
+  ask?(question: string): Promise<string>;
 }
 
 const DAY_TYPE: Record<DayType, string> = {
@@ -190,6 +196,11 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
             ? <><div className="big">{c.activity.minutes} min</div>
                 <p className="muted" style={{ marginTop: 2 }}>{c.activity.sessions === 1 ? '1 sesión' : `${c.activity.sessions} sesiones`}{c.activity.avgHr ? ` · FC media ${c.activity.avgHr} ppm` : ''}</p></>
             : <div className="muted">Aún sin entreno registrado en Salud.</div>}
+          {data.energy && (
+            <p className="energy"><b>Gasto aproximado: {thousands(data.energy.total)} kcal</b>
+              <span className="muted"> · basal {thousands(data.energy.bmr)} + actividad {thousands(data.energy.active)}{data.energy.source === 'pasos' ? ' (estimada por pasos)' : data.energy.source === 'salud' ? ' (Salud)' : ''}</span></p>
+          )}
+          {data.energy === null && <p className="muted energy">Para estimar el gasto, completa sexo, altura y año de nacimiento en Ajustes.</p>}
           {has(c.steps) && (
             <>
               <div className="chart-head"><b>Pasos, últimos 7 días</b><span className="muted">media {thousands(avg(c.steps))}</span></div>
@@ -273,6 +284,8 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
           <div className="bar light"><b style={{ width: `${Math.round(100 * data.balance.otherHours / Math.max(1, data.balance.workHours + data.balance.otherHours))}%` }} /></div>
         </div>
       </div>
+
+      {deps.ask && <AskClaudeCard ask={deps.ask} />}
     </main>
   );
 }

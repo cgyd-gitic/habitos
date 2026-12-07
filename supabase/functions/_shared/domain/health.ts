@@ -16,6 +16,7 @@ export const HealthPayloadSchema = z.object({
     day: isoDay,
     steps: num, sleepMin: num, rhr: pos,
     hrvMs: pos, weightKg: pos, fatPct: pos,
+    activeKcal: num, exerciseMin: num,
   })).max(120),
   workouts: z.array(z.object({
     start: isoDateTime, end: isoDateTime, type: z.string().min(1).max(60),
@@ -25,10 +26,10 @@ export const HealthPayloadSchema = z.object({
 
 export type HealthPayload = z.infer<typeof HealthPayloadSchema>;
 
-export interface HealthDailyRow { day: string; steps?: number; sleep_min?: number; rhr?: number; hrv_ms?: number; weight_kg?: number; fat_pct?: number }
+export interface HealthDailyRow { day: string; steps?: number; sleep_min?: number; rhr?: number; hrv_ms?: number; weight_kg?: number; fat_pct?: number; active_kcal?: number; exercise_min?: number }
 export interface HealthWorkoutRow { start_at: string; end_at: string; type: string; avg_hr?: number; source?: string }
 
-const DAY_MAP = { steps: 'steps', sleepMin: 'sleep_min', rhr: 'rhr', hrvMs: 'hrv_ms', weightKg: 'weight_kg', fatPct: 'fat_pct' } as const;
+const DAY_MAP = { steps: 'steps', sleepMin: 'sleep_min', rhr: 'rhr', hrvMs: 'hrv_ms', weightKg: 'weight_kg', fatPct: 'fat_pct', activeKcal: 'active_kcal', exerciseMin: 'exercise_min' } as const;
 
 export function normalizeHealth(p: HealthPayload): { daily: HealthDailyRow[]; workouts: HealthWorkoutRow[] } {
   const byDay = new Map<string, HealthDailyRow>();

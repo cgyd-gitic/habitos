@@ -18,7 +18,7 @@ Se generan con `node tools/build-shortcut.mjs <project-ref> atajos` y se firman 
 
 Envía una línea por dato (`q|steps|<fecha>|<valor>`, `s|…` para el sueño, `w|…` para los entrenos); el servidor junta el sueño por noche sin contar dos veces lo que registran dos aparatos a la vez.
 
-Si al ejecutarlo alguna búsqueda de Salud sale en rojo o vacía, abre el atajo y en esa acción elige el **Tipo** correcto en la lista (Pasos, FC en reposo, VFC, Peso, Grasa corporal, Análisis del sueño).
+Si al ejecutarlo alguna búsqueda de Salud sale en rojo o vacía, abre el atajo y en esa acción elige el **Tipo** correcto en la lista (Pasos, FC en reposo, VFC, Peso, Grasa corporal, Análisis del sueño, Energía activa, Minutos de ejercicio). La energía activa y los minutos de ejercicio (que incluyen tus entrenos) sirven para estimar el gasto calórico del día en Hoy.
 
 ## 1. Crear el Atajo a mano (alternativa)
 
