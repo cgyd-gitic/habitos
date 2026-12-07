@@ -6,3 +6,4 @@ dist
 *.log
 supabase/.secrets.env
 supabase/.temp
+atajos/

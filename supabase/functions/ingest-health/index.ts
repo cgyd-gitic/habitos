@@ -1,14 +1,21 @@
 // Recibe los datos de Apple Salud enviados por el Atajo de iOS.
 import { HealthPayloadSchema, normalizeHealth, safeEqual } from '../_shared/domain/health.ts';
 import { admin, json } from '../_shared/admin.ts';
+import { parseShortcutText } from '../_shared/domain/shortcutText.ts';
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!safeEqual(token, Deno.env.get('HEALTH_INGEST_TOKEN') ?? '\u0000')) return json({ error: 'unauthorized' }, 401);
 
+  // JSON (formato antiguo) o líneas de texto del Atajo ya hecho (q|…, s|…, w|…).
   let body: unknown;
-  try { body = await req.json(); } catch { return json({ error: 'json inválido' }, 400); }
+  const raw = await req.text();
+  if (raw.trimStart().startsWith('{')) {
+    try { body = JSON.parse(raw); } catch { return json({ error: 'json inválido' }, 400); }
+  } else {
+    body = parseShortcutText(raw);
+  }
   const parsed = HealthPayloadSchema.safeParse(body);
   if (!parsed.success) return json({ error: 'payload inválido', issues: parsed.error.issues.slice(0, 5) }, 400);
 
